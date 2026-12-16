@@ -1,5 +1,25 @@
 apply plugin: 'com.android.application'
 
+// Release signing.
+// Priority: environment variables (CI secrets) > android/keystore/keystore.properties (committed by choice, public repo).
+// The same keystore (alias "lingoup") must sign every future update, or Android refuses to install it over the old app.
+def releaseKeystore = [:]
+def ksProps = rootProject.file("keystore/keystore.properties")
+if (ksProps.exists()) {
+    def props = new Properties()
+    ksProps.withInputStream { props.load(it) }
+    releaseKeystore.storeFile = rootProject.file("keystore/" + props.getProperty("storeFile", "lingoup-release.p12")).absolutePath
+    releaseKeystore.storePassword = props.getProperty("storePassword")
+    releaseKeystore.keyAlias = props.getProperty("keyAlias", "lingoup")
+    releaseKeystore.keyPassword = props.getProperty("keyPassword", props.getProperty("storePassword"))
+}
+if (System.getenv("ANDROID_KEYSTORE_FILE")) {
+    releaseKeystore.storeFile = System.getenv("ANDROID_KEYSTORE_FILE")
+    releaseKeystore.storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+    releaseKeystore.keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "lingoup"
+    releaseKeystore.keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+}
+
 android {
     namespace = "ir.lingoup.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -19,15 +39,12 @@ android {
     }
     signingConfigs {
         release {
-            // Values come from CI secrets / local environment variables — never commit the keystore or passwords.
-            // The same keystore (alias "lingoup") must sign every future update, or Android refuses to install it.
-            def ksFile = System.getenv("ANDROID_KEYSTORE_FILE")
-            if (ksFile) {
-                storeFile file(ksFile)
+            if (releaseKeystore.storeFile) {
+                storeFile file(releaseKeystore.storeFile)
                 storeType "PKCS12"
-                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "lingoup"
-                keyPassword System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                storePassword releaseKeystore.storePassword
+                keyAlias releaseKeystore.keyAlias
+                keyPassword releaseKeystore.keyPassword
             }
         }
     }
@@ -36,7 +53,7 @@ android {
             minifyEnabled false
             shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            if (System.getenv("ANDROID_KEYSTORE_FILE")) {
+            if (releaseKeystore.storeFile) {
                 signingConfig signingConfigs.release
             }
         }

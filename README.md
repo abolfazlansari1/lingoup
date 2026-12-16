@@ -119,15 +119,19 @@ cd android && ./gradlew assembleDebug        # خروجی: app/build/outputs/apk
 ```
 
 - بازسازی آیکون‌ها/اسپلش‌ها: `npm run android:assets` (نیازمند `pip install pillow`)
-- ساخت APK نیازمند JDK 21 و Android SDK (Platform 36) است؛ روی این ماشین نصب نبود، بنابراین کامپایل Gradle این‌جا اجرا نشد. گردش‌کار GitHub Actions (پایین) همین کار را روی CI انجام می‌دهد.
+- ساخت APK نیازمند JDK 21 و Android SDK (Platform 36) است؛ روی ماشین توسعه نصب نبود، بنابراین بیلد در GitHub Actions انجام می‌شود.
+- **امضای ریلیز:** کلید امضا در `android/keystore/lingoup-release.p12` (به‌همراه `keystore.properties`) نگهداری می‌شود؛ چون مخزن عمومی است و از GitHub Secrets استفاده نمی‌کنیم، این کلید عمداً داخل مخزن است. **همهٔ نسخه‌های بعدی باید با همین کلید امضا شوند** وگرنه اندروید نصب آپدیت را رد می‌کند. یک نسخهٔ پشتیبان هم بیرون از مخزن در `D:\barname nevisi\keys\` نگه داشته شده است.
 
 ---
 
 ## ⚙️ یکپارچه‌سازی پیوسته (GitHub Actions)
 
-`.github/workflows/ci.yml` دو کار انجام می‌دهد:
-1. **Lint · Test · Build** روی Node 22: اجرای `oxlint`، هر ۳۴ تست Vitest و بیلد تولیدی + آپلود خروجی وب
-2. **Android debug APK**: بیلد وب، `cap sync` و `gradlew assembleDebug` با JDK 21 و SDK 36 + آپلود APK
+`.github/workflows/` دو گردش‌کار دارد:
+1. **`ci.yml` — Lint · Test · Build** روی Node 22: اجرای `oxlint`، هر ۳۴ تست Vitest و بیلد تولیدی + آپلود خروجی وب؛ به‌همراه ساخت APK دیباگ به‌عنوان artifact
+2. **`android-release.yml` — APK امضاشده:** با هر push روی `main` (یا اجرای دستی) نسخهٔ ریلیز را می‌سازد، امضا را با `apksigner` بررسی می‌کند و APK را در بخش **Releases** همین مخزن منتشر می‌کند:
+   `https://github.com/abolfazlansari1/lingoup/releases/latest`
+
+برای انتشار نسخهٔ جدید کافی است `version` در `package.json` را بالا ببرید و push کنید؛ `versionCode` اندروید خودکار از شمارهٔ اجرای CI گرفته می‌شود و امضا همان کلید ثابت قبلی است.
 
 ---
 
