@@ -1,5 +1,5 @@
 package ir.lingoup.app;
 
-import com.capacitor.BridgeActivity;
+import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {}
