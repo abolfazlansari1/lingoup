@@ -26,7 +26,9 @@ describe('Lino assistant engine', () => {
     const open = openingReply(ctx())
     expect([L.greetingMorning, L.greetingDay, L.greetingEvening]).toContain(open.fa)
     expect(open.actions?.some((a) => a.kind === 'navigate' && a.value === 'path')).toBe(true)
-    expect(respond('سلام', ctx()).fa).toMatch(/لینو/)
+    // A plain greeting answers with the time-of-day opening line (evening line does not mention Lino by name).
+    expect(respond('سلام', ctx()).fa).toBe(open.fa)
+    expect(respond('تو کی هستی؟', ctx()).fa).toBe(L.whoAmI)
     expect(respond('چه کارهایی بلدی؟', ctx()).fa).toBe(L.help)
     expect(respond('ممنون', ctx()).fa).toBe(L.thanks)
     expect(respond('خداحافظ', ctx()).fa).toBe(L.goodbye)
