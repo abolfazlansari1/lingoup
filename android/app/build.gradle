@@ -28,8 +28,9 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // CI overrides these so every build gets a higher versionCode than the previous one.
-        versionCode (System.getenv("APP_VERSION_CODE") ?: "1").toInteger()
-        versionName System.getenv("APP_VERSION_NAME") ?: "1.0.0"
+        // Note: both must use the Groovy assignment form: a bare "versionCode (expr)" is parsed as a method call.
+        versionCode = (System.getenv("APP_VERSION_CODE") ?: "1").toInteger()
+        versionName = System.getenv("APP_VERSION_NAME") ?: "1.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
