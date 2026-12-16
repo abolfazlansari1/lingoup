@@ -16,9 +16,13 @@ export interface Settings {
   naturalVoice: boolean
   /** Play assistant replies aloud automatically. */
   assistantVoice: boolean
+  /** Speaking pace for the assistant (0.8 = calm, 1 = natural, 1.2 = brisk). */
+  assistantRate: number
   /** Show Persian translation under English content automatically where available. */
   autoTranslation: boolean
   notifications: boolean
+  /** Local daily reminder hour (0-23). */
+  reminderHour: number
 }
 
 export interface Profile {

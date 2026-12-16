@@ -120,10 +120,10 @@ export function Dashboard({ current, onStart }: { current: Lesson | null; onStar
               </RingProgress>
             </div>
 
-            <div className="relative mt-2 flex items-end gap-1">
-              <div className="shrink-0"><Mascot size={104} mood={goalLeft === 0 ? 'cheer' : 'wave'} /></div>
-              <div className="min-w-0 flex-1 pb-2">
-                <p className="text-sm leading-6 text-white/85">
+            <div className="relative mt-3 flex items-end gap-3">
+              <div className="shrink-0"><Mascot size={92} mood={goalLeft === 0 ? 'cheer' : 'wave'} /></div>
+              <div className="min-w-0 flex-1 pb-1">
+                <p className="fa-prose text-[13px] leading-7 text-white/90">
                   {goalLeft === 0
                     ? 'هدف امروزت را زدی! اگر دوست داشتی چند دقیقه بیشتر تمرین کن.'
                     : `فقط ${faNum(goalLeft)} امتیاز تا زدن هدف امروز مانده؛ با یک درس کوتاه تمامش کن.`}

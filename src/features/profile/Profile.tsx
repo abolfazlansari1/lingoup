@@ -3,8 +3,11 @@ import {
   Award, Bell, BookOpen, Clock, Download, Flame, Info, Languages, Library, Medal, Mic, Pencil, RotateCcw,
   ShieldCheck, Smartphone, Sparkles, Target, Upload, Volume2, Zap,
 } from 'lucide-react'
-import { Badge, Button, Card, IconBubble, Modal, ProgressBar, RingProgress, SectionHeader, Tabs, TextField, Toggle } from '@/components/ui'
+import { Badge, Button, Card, IconBubble, Modal, ProgressBar, RingProgress, SectionHeader, Select, Tabs, TextField, Toggle } from '@/components/ui'
 import { avatarColors, avatarEmojis, dailyOptions, dailyXpTarget, goals, levelLabel, levels } from '@/data/options'
+import { Mixed } from '@/components/Mixed'
+import { startAmbient, stopAmbient } from '@/utils/ambient'
+import { notificationPermission, requestNotifications } from '@/utils/notifications'
 import { achievementStats, leagueFor } from '@/data/gamification'
 import { allLessons } from '@/data/curriculum'
 import { grammarTopics } from '@/data/grammar/topics'
@@ -192,6 +195,12 @@ export function ProfileScreen() {
             </SettingRow>
             <SettingRow icon={<Sparkles size={17} />} title="ترجیح صدای طبیعی مرورگر" desc="اگر کلیپ داخلی خاموش باشد، بهترین صدای مرورگر انتخاب می‌شود">
               <Toggle label="صدای طبیعی مرورگر" checked={settings.naturalVoice} onChange={(naturalVoice) => updateSettings({ naturalVoice })} />
+            <div>
+              <p className="mb-1.5 text-xs font-bold text-muted">سرعت صدای لینو</p>
+              <Select<number> label="سرعت خواندن" value={settings.assistantRate}
+                options={[{ value: 0.8, label: 'آهسته' }, { value: 1, label: 'طبیعی' }, { value: 1.2, label: 'سریع' }]}
+                onChange={(assistantRate) => updateSettings({ assistantRate })} />
+            </div>
             </SettingRow>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="soft" icon={<Volume2 size={15} />} onClick={() => speak('Hello! This is how I sound in English.', false)}>نمونه انگلیسی</Button>
@@ -205,17 +214,25 @@ export function ProfileScreen() {
               <Toggle label="افکت‌های صوتی" checked={settings.sound} onChange={(sound) => updateSettings({ sound })} />
             </SettingRow>
             <SettingRow icon={<BookOpen size={17} />} title="موسیقی پس‌زمینه" desc="یک قطعه آرام هنگام مطالعه">
-              <Toggle label="موسیقی" checked={settings.music} onChange={(music) => updateSettings({ music })} />
+              <Toggle label="موسیقی" checked={settings.music} onChange={(music) => { updateSettings({ music }); music ? startAmbient() : stopAmbient() }} />
             </SettingRow>
             <SettingRow icon={<Smartphone size={17} />} title="لرزش" desc="بازخورد لمسی در دستگاه‌های پشتیبان">
               <Toggle label="لرزش" checked={settings.haptics} onChange={(haptics) => updateSettings({ haptics })} />
             </SettingRow>
-            <SettingRow icon={<Bell size={17} />} title="اعلان یادآوری" desc="یادت بیندازد هر روز چند دقیقه تمرین کنی">
+            <SettingRow icon={<Bell size={17} />} title="اعلان یادآوری" desc={notificationPermission() === 'denied' ? 'اعلان در مرورگر مسدود است؛ آن را در تنظیمات مرورگر فعال کن' : 'هر نزدیک ساعت انتخابی، اگر هدف امروزت کامل نشده باشد یادت میاندازد'}>
               <Toggle label="اعلان" checked={settings.notifications} onChange={(notifications) => {
-                if (notifications && typeof Notification !== 'undefined' && Notification.permission === 'default') void Notification.requestPermission()
-                updateSettings({ notifications })
+                if (notifications) void requestNotifications().then((p) => {
+                  if (p === 'denied') toast('مرورگر اجازه اعلان نداد؛ تنظیمات مرورگر را بررسی کن.', 'error')
+                  updateSettings({ notifications: p === 'granted' })
+                })
+                else updateSettings({ notifications: false })
               }} />
             </SettingRow>
+            {settings.notifications && (
+              <Select<number> label="ساعت یادآوری" value={settings.reminderHour}
+                options={[17, 18, 19, 20, 21, 22].map((h) => ({ value: h, label: `ساعت ${faNum(h)}` }))}
+                onChange={(reminderHour) => updateSettings({ reminderHour })} />
+            )}
             <SettingRow icon={<Languages size={17} />} title="نمایش خودکار ترجمه" desc="ترجمه فارسی کنار جمله‌ها از ابتدا باز باشد">
               <Toggle label="نمایش خودکار ترجمه" checked={settings.autoTranslation} onChange={(autoTranslation) => updateSettings({ autoTranslation })} />
             </SettingRow>
@@ -246,10 +263,10 @@ export function ProfileScreen() {
       </Modal>
 
       <Modal open={info !== null} onClose={() => setInfo(null)} title={info === 'about' ? 'درباره لینگوآپ' : 'حریم خصوصی'}>
-        <p className="text-sm leading-8 text-muted">
-          {info === 'about'
+        <p className="fa-prose text-sm leading-8 text-muted">
+          <Mixed text={info === 'about'
             ? 'لینگوآپ یک برنامه کامل یادگیری انگلیسی برای فارسی‌زبانان است: مسیر درس‌های هفت سطح CEFR، واژگان با مرور فاصله‌دار، گرامر، شنیداری، گفتار، مکالمه، خواندن و نوشتن، پادکست و کتاب داستان برای هر سطح، دستیار صوتی «لینو» با صدای طبیعی، و بازی‌وارسازی با امتیاز، استریک، لیگ و دستاورد. همه‌چیز آفلاین روی دستگاه تو کار می‌کند.'
-            : 'همه اطلاعات (نام، پیشرفت، صداهای ذخیره‌شده و تنظیمات) فقط روی همین دستگاه ذخیره می‌شود. هیچ داده‌ای به سروری ارسال نمی‌شود و حسابی ساخته نمی‌شود. تشخیص صدای مرورگر ممکن است به اینترنت نیاز داشته باشد، اما همه بخش‌های دیگر کاملاً آفلاین‌اند.'}
+            : 'همه اطلاعات (نام، پیشرفت، صداهای ذخیره‌شده و تنظیمات) فقط روی همین دستگاه ذخیره می‌شود. هیچ داده‌ای به سروری ارسال نمی‌شود و حسابی ساخته نمی‌شود. تشخیص صدای مرورگر ممکن است به اینترنت نیاز داشته باشد، اما همه بخش‌های دیگر کاملاً آفلاین‌اند.'} />
         </p>
       </Modal>
 

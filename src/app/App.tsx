@@ -13,6 +13,10 @@ import { useApp } from '@/store/useApp'
 import { useUi } from '@/store/useUi'
 import type { Lesson } from '@/types'
 import { useMedia } from '@/utils/useMedia'
+import { dailyXpTarget } from '@/data/options'
+import { todayKey } from '@/utils/format'
+import { notificationPermission, maybeRemind, scheduleReminder } from '@/utils/notifications'
+import { stopAmbient, resumeAmbientIfEnabled } from '@/utils/ambient'
 
 const LearningPath = lazy(() => import('@/features/learning-path/LearningPath').then((m) => ({ default: m.LearningPath })))
 const LessonPlayer = lazy(() => import('@/features/lessons/LessonPlayer').then((m) => ({ default: m.LessonPlayer })))
@@ -49,6 +53,23 @@ export default function App() {
   const prefersDark = useMedia('(prefers-color-scheme: dark)')
 
   useEffect(() => { void hydrate(); void useVocab.getState().load() }, [hydrate])
+
+  // Daily reminder: local notification, at most once a day, only while the goal is open.
+  useEffect(() => {
+    if (!profile || !settings.notifications || notificationPermission() !== 'granted') return
+    const goalDone = () => (useApp.getState().progress.dailyXp[todayKey()] ?? 0) >= (dailyXpTarget[profile.dailyMinutes] ?? 40)
+    maybeRemind(settings.reminderHour, goalDone)
+    return scheduleReminder(settings.reminderHour, goalDone)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.name, settings.notifications, settings.reminderHour])
+
+  // Background pad resumes on the first interaction after a reload (autoplay is blocked otherwise).
+  useEffect(() => {
+    if (!settings.music) { stopAmbient(); return }
+    const start = () => resumeAmbientIfEnabled(true)
+    window.addEventListener('pointerdown', start, { once: true })
+    return () => window.removeEventListener('pointerdown', start)
+  }, [settings.music])
   useEffect(() => {
     const dark = settings.theme === 'dark' || (settings.theme === 'system' && prefersDark)
     document.documentElement.classList.toggle('dark', dark)

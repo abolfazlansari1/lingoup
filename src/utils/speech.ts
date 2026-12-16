@@ -19,8 +19,13 @@ if (typeof window !== 'undefined') void loadManifest()
 export const speechSupported = () => typeof window !== 'undefined' && 'speechSynthesis' in window
 export const audioAvailable = () => speechSupported() || manifest === null || manifest.size > 0
 
-function prefs(): { bundledAudio?: boolean; naturalVoice?: boolean } {
+function prefs(): { bundledAudio?: boolean; naturalVoice?: boolean; assistantRate?: number } {
   try { return JSON.parse(localStorage.getItem('lingoup.settings') ?? '{}') } catch { return {} }
+}
+/** User-selected speaking pace. Clamped so a stale/corrupt saved value can never break playback. */
+export function speechRate(): number {
+  const r = prefs().assistantRate
+  return typeof r === 'number' && Number.isFinite(r) ? Math.min(1.3, Math.max(0.7, r)) : 1
 }
 const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false
 
@@ -79,37 +84,49 @@ export function cancelSpeech() {
 }
 export const stopSpeaking = cancelSpeech
 
-function splitChunks(text: string): string[] {
+type Chunk = { text: string; pause: number }
+
+/** Splits on clause boundaries and records a human-like pause after each one. */
+function splitChunks(text: string): Chunk[] {
   const clean = text.replace(/\s+/g, ' ').trim()
-  if (clean.length <= 180) return [clean]
-  const parts = clean.match(/[^.!?؟…]+[.!?؟…]*/g) ?? [clean]
-  const chunks: string[] = []
+  const raw = clean.match(/[^.!?؟…؛:،,]+(?:[.!?؟…؛:،,]|$)/g) ?? [clean]
+  const chunks: Chunk[] = []
   let cur = ''
-  for (const part of parts) {
-    if ((cur + part).length > 180 && cur) { chunks.push(cur.trim()); cur = part }
+  for (const part of raw) {
+    if ((cur + part).length > 170 && cur) { chunks.push({ text: cur.trim(), pause: 70 }); cur = part }
     else cur += part
   }
-  if (cur.trim()) chunks.push(cur.trim())
+  if (cur.trim()) {
+    const end = cur.trim().slice(-1)
+    chunks.push({ text: cur.trim(), pause: /[.!?؟…]/.test(end) ? 210 : /[؛:،,]/.test(end) ? 130 : 60 })
+  }
   return chunks
 }
 
 function webSpeakLang(text: string, lang: 'en' | 'fa', slow: boolean, voice: VoiceId, t: number, onEnd?: () => void) {
   if (!speechSupported()) { onEnd?.(); return }
   const synth = window.speechSynthesis
-  const v = pickVoice(lang, voice)
+  // If no Persian voice is installed, still ask for fa-IR: most browsers fall back to a
+  // generic voice, which is far better than staying silent.
+  const v = pickVoice(lang, voice) ?? synth.getVoices()[0] ?? null
   if (!v && lang === 'fa') { onEnd?.(); return }
   const chunks = splitChunks(text)
-  const rate = slow ? 0.72 : lang === 'fa' ? 1.0 : 1.0
-  const pitch = voice === 'a' ? 1.04 : voice === 'b' ? 0.92 : 1.0
+  const base = (slow ? 0.74 : lang === 'fa' ? 0.98 : 1) * speechRate()
+  const pitch = voice === 'a' ? 1.04 : voice === 'b' ? 0.92 : 1
   let i = 0
   const next = () => {
     if (t !== token) return
     if (i >= chunks.length) { onEnd?.(); return }
-    const u = new SpeechSynthesisUtterance(chunks[i++])
+    const chunk = chunks[i++]
+    const u = new SpeechSynthesisUtterance(chunk.text)
     u.lang = lang === 'fa' ? 'fa-IR' : 'en-US'
     if (v) u.voice = v
-    u.rate = rate; u.pitch = pitch; u.volume = 1
-    u.onend = () => { if (t === token) setTimeout(next, 60) }
+    // Gentle deceleration at the end of a statement; a slight lift for questions.
+    const question = /[؟?]$/.test(chunk.text)
+    u.rate = Math.max(0.6, Math.min(1.6, base * (question ? 0.97 : 1)))
+    u.pitch = pitch * (question ? 1.04 : 1)
+    u.volume = 1
+    u.onend = () => { if (t === token) setTimeout(next, chunk.pause) }
     u.onerror = () => { if (t === token) next() }
     synth.speak(u)
   }
@@ -121,6 +138,7 @@ function playBundled(key: string, t: number, onEnd: (() => void) | undefined, fa
   if (!h) { h = new Howl({ src: [`${BASE}audio/${key}.mp3`], preload: true, html5: false }); howls.set(key, h) }
   const howl = h
   howl.off('end'); howl.off('loaderror'); howl.off('playerror')
+  howl.rate(speechRate())
   howl.once('end', () => { if (t === token) onEnd?.() })
   howl.once('loaderror', () => { howls.delete(key); if (t === token) fallback() })
   howl.once('playerror', () => { if (t === token) fallback() })
@@ -158,7 +176,7 @@ function planFa(text: string): FaSegment[] {
   const sents = splitSentences(text)
   if (sents.length === 0) return []
   if (manifest?.has(audioKey(text, false, 'fa'))) return [{ text, kind: 'clip' }]
-  const hasFa = !!pickVoice('fa', 'fa')
+  const hasFa = speechSupported() && (!!pickVoice('fa', 'fa') || window.speechSynthesis.getVoices().length > 0)
   const out: FaSegment[] = []
   let i = 0
   while (i < sents.length) {
@@ -189,14 +207,16 @@ export function speakFa(text: string, onEnd?: () => void): boolean {
       if (t !== token) return
       if (idx >= plan.length) { onEnd?.(); return }
       const seg = plan[idx++]
+      const end = seg.text.trim().slice(-1)
+      const pause = /[.!?؟…]/.test(end) ? 180 : /[،؛:]/.test(end) ? 110 : 75
       if (seg.kind === 'clip') {
-        playBundled(audioKey(seg.text, false, 'fa'), t, () => window.setTimeout(next, 90), () => { if (t === token) next() })
+        playBundled(audioKey(seg.text, false, 'fa'), t, () => window.setTimeout(next, pause), () => { if (t === token) next() })
       } else if (seg.kind === 'clipEn') {
-        playBundled(audioKey(seg.text, false, 'a'), t, () => window.setTimeout(next, 90), () => { if (t === token) webSpeakLang(seg.text, 'en', false, 'a', t, next) })
+        playBundled(audioKey(seg.text, false, 'a'), t, () => window.setTimeout(next, pause), () => { if (t === token) webSpeakLang(seg.text, 'en', false, 'a', t, next) })
       } else if (seg.kind === 'webFa') {
-        webSpeakLang(seg.text, 'fa', false, 'fa', t, () => window.setTimeout(next, 80))
+        webSpeakLang(seg.text, 'fa', false, 'fa', t, () => window.setTimeout(next, pause))
       } else if (seg.kind === 'webEn') {
-        if (pickVoice('en', 'a')) webSpeakLang(seg.text, 'en', false, 'a', t, () => window.setTimeout(next, 80))
+        if (pickVoice('en', 'a')) webSpeakLang(seg.text, 'en', false, 'a', t, () => window.setTimeout(next, pause))
         else next()
       } else next()
     }

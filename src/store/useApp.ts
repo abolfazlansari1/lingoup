@@ -9,7 +9,7 @@ const SETTINGS_KEY = 'lingoup.settings'
 
 export const defaultSettings: Settings = {
   theme: 'system', fontSize: 'md', sound: true, music: false, haptics: true, phonePreview: false, bundledAudio: true,
-  naturalVoice: true, assistantVoice: true, autoTranslation: false, notifications: false,
+  naturalVoice: true, assistantVoice: true, assistantRate: 1, autoTranslation: false, notifications: false, reminderHour: 19,
 }
 
 export const EMPTY_DAILY: DailyStats = {

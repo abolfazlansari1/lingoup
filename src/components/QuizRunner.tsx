@@ -62,7 +62,7 @@ export function QuizRunner({ questions, label, onScore }: { questions: QuizQ[]; 
           )
         })}
       </div>
-      {checked && <p className="rounded-2xl bg-surface2 p-3 text-sm leading-7"><Mixed text={q.explain} /></p>}
+      {checked && <p className="fa-prose rounded-2xl bg-surface2 p-3 text-sm leading-7"><Mixed text={q.explain} /></p>}
       {!checked
         ? <Button full size="lg" disabled={sel === null} onClick={() => { setChecked(true); if (sel === q.answer) setScore((s) => s + 1) }}>بررسی</Button>
         : <Button full size="lg" variant={sel === q.answer ? 'success' : 'danger'} onClick={next}>{i + 1 >= questions.length ? 'پایان' : 'ادامه'}</Button>}

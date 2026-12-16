@@ -38,7 +38,7 @@ function Reading() {
   const [p, setP] = useState<Passage | null>(null)
   const activity = useApp((s) => s.progress.activity)
   const { recordActivity, toast } = useApp()
-  const [showFa, setShowFa] = useState(false)
+  const [showFa, setShowFa] = useState(() => useApp.getState().settings.autoTranslation)
   if (p) {
     return (
       <div className="space-y-4">

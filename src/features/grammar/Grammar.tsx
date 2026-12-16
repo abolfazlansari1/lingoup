@@ -94,12 +94,12 @@ function TopicPage({ topic, onBack }: { topic: GrammarTopic; onBack: () => void 
           </div>
           {best !== undefined && <span className="num shrink-0 rounded-full bg-white/20 px-3 py-1 text-xs font-black backdrop-blur">بهترین: {faNum(best)}٪</span>}
         </div>
-        <p className="relative mt-2 text-xs leading-6 text-white/85"><Mixed text={topic.summary} /></p>
+        <p className="fa-prose relative mt-2 text-xs leading-6 text-white/85"><Mixed text={topic.summary} /></p>
       </div>
       <Tabs<View> value={view} onChange={setView} items={[{ id: 'learn', label: 'درس' }, { id: 'practice', label: 'تمرین' }, { id: 'quiz', label: 'آزمونک' }]} />
       {view === 'learn' && (
         <div className="space-y-4">
-          <Card className="space-y-3">{topic.explain.map((p) => <p key={p} className="leading-8"><Mixed text={p} /></p>)}</Card>
+          <Card className="space-y-3">{topic.explain.map((p) => <p key={p} className="fa-prose leading-8"><Mixed text={p} /></p>)}</Card>
           <Card className="space-y-2.5">
             <h2 className="flex items-center gap-2 font-extrabold"><Sparkles size={16} className="text-brand" />مثال‌ها</h2>
             {topic.examples.map(([en, fa]) => (
@@ -125,7 +125,7 @@ function TopicPage({ topic, onBack }: { topic: GrammarTopic; onBack: () => void 
                 <p className="ltr flex items-center gap-2 font-bold text-win-dark dark:text-[#6BE8A8]">
                   <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-win-soft"><CheckCircle2 size={15} /></span>{m.right}
                 </p>
-                <p className="text-xs leading-6 text-muted"><Mixed text={m.why} /></p>
+                <p className="fa-prose text-xs leading-6 text-muted"><Mixed text={m.why} /></p>
               </div>
             ))}
           </Card>

@@ -63,7 +63,7 @@ function Player({ sc, onBack }: { sc: Scenario; onBack: () => void }) {
   const [node, setNode] = useState(sc.start)
   const [turns, setTurns] = useState<Turn[]>([{ who: 'npc', en: sc.nodes[sc.start].npc[0], fa: sc.nodes[sc.start].npc[1] }])
   const [score, setScore] = useState(0)
-  const [showFa, setShowFa] = useState(true)
+  const [showFa, setShowFa] = useState(() => useApp.getState().settings.autoTranslation)
   const endRef = useRef<HTMLDivElement>(null)
   const cur = sc.nodes[node]
   const finished = !cur.choices

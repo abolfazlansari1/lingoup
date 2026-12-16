@@ -128,9 +128,9 @@ const beginnerTopics: GrammarTopic[] = [
   {
     id: 'present-simple', level: 'a1', title: 'زمان حال ساده', titleEn: 'Present Simple', summary: 'عادت‌ها و واقعیت‌ها',
     explain: [
-      'زمان حال ساده برای کارهای تکراری، عادت‌ها و واقعیت‌ها به کار می‌رود: I drink tea every day.',
-      'برای he, she, it به آخر فعل s یا es اضافه می‌کنیم: He works. She watches TV.',
-      'منفی با do not (don’t) و برای he/she/it با does not (doesn’t) ساخته می‌شود و فعل بعدش ساده می‌ماند: She doesn’t work. سؤال: Do you work? Does he work?',
+      'زمان حال ساده برای کارها و عادت‌های تکراری و واقعیت‌ها به کار می‌رود.\nمثال: I drink tea every day.',
+      'برای he, she, it به آخر فعل s یا es اضافه می‌کنیم.\nمثال: He works. She watches TV.',
+      'منفی با do not (don’t) و برای he/she/it با does not (doesn’t) ساخته می‌شود و فعل بعدش ساده می‌ماند.\nمثال: She doesn’t work.\nسؤال: Do you work? Does he work?',
     ],
     examples: [['I go to school.', 'من به مدرسه می‌روم.'], ['She reads a book every night.', 'او هر شب یک کتاب می‌خواند.'], ["They don't eat meat.", 'آن‌ها گوشت نمی‌خورند.'], ['Does he live here?', 'او اینجا زندگی می‌کند؟']],
     mistakes: [

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check, Crown, Heart, Lock, Play, Star } from 'lucide-react'
 import { Badge, Button, Card, Modal, ProgressBar, SectionHeader } from '@/components/ui'
 import { Mascot } from '@/components/Mascot'
+import { Mixed } from '@/components/Mixed'
 import { allLessons, levelOrder, unitsByLevel } from '@/data/curriculum'
 import { levelColor, levelLabel } from '@/data/options'
 import { HEART_MS, useApp } from '@/store/useApp'
@@ -197,7 +198,7 @@ export function LearningPath({ onStart }: { onStart: (l: Lesson) => void }) {
         {sel && (
           <div className="space-y-4">
             <div className="flex flex-wrap gap-2">{sel.words.map((w) => <Badge key={w[0]} tone="brand"><span className="ltr">{w[0]}</span></Badge>)}</div>
-            {sel.tip && <p className="rounded-2xl bg-surface2 p-3 text-sm leading-7">{sel.tip}</p>}
+            {sel.tip && <p className="fa-prose rounded-2xl bg-surface2 p-3 text-sm leading-7"><Mixed text={sel.tip} /></p>}
             <div className="flex items-center gap-3 rounded-2xl border border-line/70 bg-surface2/50 p-3">
               <Mascot size={58} mood="happy" />
               <p className="text-xs leading-6 text-muted">تازه‌کار یا تکرار؟ فرقی نمی‌کند؛ لینو همراهت است. با هر درس کامل، امتیاز و جواهر می‌گیری.</p>

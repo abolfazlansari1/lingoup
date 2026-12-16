@@ -59,7 +59,12 @@ button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 
 .ltr { direction: ltr; unicode-bidi: isolate; font-family: 'Inter Variable', 'Vazirmatn', sans-serif; }
+/* Optical breathing room between Persian and Latin runs (does not change the string, so audio keys stay valid). */
+.fa-latin-gap { display: inline-block; width: .22em; }
 .num { font-family: 'Inter Variable', 'Vazirmatn', sans-serif; font-feature-settings: 'tnum'; }
+/* Persian text: prevent compounded words from visually collapsing, keep lines comfortable. */
+.fa-prose { line-height: 1.95; word-spacing: .02em; }
+.fa-prose bdi { padding: 0 .05em; }
 .safe-top { padding-top: env(safe-area-inset-top, 0px); }
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
 .scroll-y { overflow-y: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
@@ -144,7 +149,7 @@ button:disabled { cursor: not-allowed; }
 
 /* Rich text content */
 .reader-text { font-family: 'Inter Variable', sans-serif; line-height: 1.95; letter-spacing: 0.003em; }
-.reader-text::first-letter { font-size: 2.6em; font-weight: 800; float: left; padding-inline-end: 0.1em; line-height: 0.9; color: #6D4AFF; }
+.reader-text::first-letter { font-size: 2.6em; font-weight: 800; float: left; padding-inline-end: 0.02em; line-height: 0.9; color: #6D4AFF; }
 .reader-fa { line-height: 2.15; }
 
 /* Custom range input */

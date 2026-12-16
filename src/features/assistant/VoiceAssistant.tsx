@@ -187,14 +187,14 @@ export function VoiceAssistant() {
       <div className="safe-top relative z-10 flex items-center gap-3 px-4 pb-2 pt-4">
         <button aria-label="بستن دستیار صوتی" onClick={() => { cancelSpeech(); close() }} className="grid size-10 place-items-center rounded-full bg-white/10 backdrop-blur transition hover:bg-white/20"><X size={20} /></button>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h1 className="truncate text-base font-black">لینو · دستیار صوتی</h1>
-            <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold', online ? 'bg-win/20 text-[#8CF0BC]' : 'bg-sun/20 text-[#FFD08A]')}>
-              <span className={cn('size-1.5 rounded-full', online ? 'bg-win' : 'bg-sun')} />{online ? 'آنلاین' : 'آفلاین'}
-            </span>
-          </div>
-          <p className="text-[11px] text-white/60">{status}</p>
+          <h1 className="truncate text-base font-black">لینو <span className="font-bold text-white/50">· دستیار صوتی</span></h1>
+          <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-white/60">
+            <span className={cn('inline-block size-1.5 shrink-0 rounded-full', online ? 'bg-win' : 'bg-sun')} />
+            <span className="truncate">{status}</span>
+          </p>
         </div>
+        {speaking && <button aria-label="توقف صحبت لینو" onClick={() => { cancelSpeech(); setSpeaking(false) }}
+          className="grid size-10 place-items-center rounded-full bg-coral/80 text-white backdrop-blur transition hover:bg-coral"><Square size={15} /></button>}
         <button aria-label={voiceOn ? 'خاموش کردن صدای لینو' : 'روشن کردن صدای لینو'} onClick={() => { setVoiceOn(!voiceOn); updateSettings({ assistantVoice: !voiceOn }); if (voiceOn) cancelSpeech() }}
           className={cn('grid size-10 place-items-center rounded-full backdrop-blur transition', voiceOn ? 'bg-white/15 text-white' : 'bg-white/5 text-white/40')}>
           {voiceOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
@@ -231,7 +231,7 @@ export function VoiceAssistant() {
               )}
               <div className={cn('max-w-[82%] space-y-2 rounded-[1.4rem] px-4 py-3 text-[13px] leading-7 shadow-lg',
                 m.role === 'me' ? 'rounded-tr-md bg-gradient-to-br from-[#7C5CFF] to-[#4B7BFF] text-white' : 'rounded-tl-md border border-white/10 bg-white/[0.09] text-white/95 backdrop-blur-xl')}>
-                <p className="whitespace-pre-line"><Mixed text={m.fa} /></p>
+                <p className="fa-prose whitespace-pre-line"><Mixed text={m.fa} /></p>
                 {m.en && (
                   <div className="flex items-start gap-2 rounded-2xl bg-black/20 px-3 py-2">
                     <button aria-label="پخش جمله انگلیسی" onClick={() => { setSpeaking(true); speak(m.speak ?? m.en!, false, () => setSpeaking(false), 'a') }} className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-white/15 text-white"><Volume2 size={14} /></button>
@@ -271,7 +271,7 @@ export function VoiceAssistant() {
             {listening && <span className="absolute inset-0 animate-pingSlow rounded-2xl border-2 border-coral/60" />}
           </button>
           <form className="flex min-w-0 flex-1 items-end gap-2 rounded-[1.4rem] border border-white/15 bg-white/10 p-1.5 pr-4" onSubmit={(e) => { e.preventDefault(); send(input) }}>
-            <input value={input} onChange={(e) => setInput(e.target.value)} placeholder={state.mode === 'conversation' || state.mode === 'pronounce' ? 'Type or speak in English…' : 'پیامت را بنویس…'}
+            <input value={input} onChange={(e) => setInput(e.target.value)} onFocus={() => { if (speaking) { cancelSpeech(); setSpeaking(false) } }} placeholder={state.mode === 'conversation' || state.mode === 'pronounce' ? 'Type or speak in English…' : 'پیامت را بنویس…'}
               aria-label="پیام به لینو" className={cn('min-h-9 min-w-0 flex-1 bg-transparent text-sm font-semibold text-white outline-none placeholder:text-white/40', (state.mode === 'conversation' || state.mode === 'pronounce') && 'ltr')} />
             <button type="submit" aria-label="ارسال پیام" disabled={!input.trim() || typing}
               className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand to-electric text-white shadow-glow transition active:scale-90 disabled:opacity-40">

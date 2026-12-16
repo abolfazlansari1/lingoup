@@ -83,7 +83,7 @@ function ListenTab({ item }: { item: ListeningItem }) {
   const [current, setCurrent] = useState<number | null>(null)
   const [slow, setSlow] = useState(false)
   const [showText, setShowText] = useState(false)
-  const [showFa, setShowFa] = useState(false)
+  const [showFa, setShowFa] = useState(() => useApp.getState().settings.autoTranslation)
   const speakers = [...new Set(item.lines.map((l) => l.who))]
 
   const playAll = () => {
