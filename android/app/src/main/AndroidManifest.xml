@@ -41,4 +41,6 @@
     <!-- Used only when the learner records their voice in the Speaking section. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Android 13+: required for the daily study reminder. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AI_ENDPOINT, AI_MODELS, AiError, askLino, buildAiMessages, buildSystemPrompt, cleanAiText, type AiLearner } from '@/utils/ai'
+import { AI_ENDPOINT, AI_MODELS, AiError, askLino, buildAiMessages, buildSystemPrompt, cleanAiText, conversationTopics, type AiLearner } from '@/utils/ai'
 import { defaultSettings } from '@/store/useApp'
 
 const learner: AiLearner = {
@@ -19,7 +19,7 @@ describe('Lino AI client', () => {
 
   it('system prompt carries the learner context and Persian-only instruction', () => {
     const sys = buildSystemPrompt(learner)
-    expect(sys).toContain('NAME=سارا')
+    expect(sys).toContain('USER=سارا')
     expect(sys).toContain('LEVEL=A2')
     expect(sys).toContain('DUE_WORDS=7')
     expect(sys).toContain('CURRENT_LESSON=At the café')
@@ -29,9 +29,9 @@ describe('Lino AI client', () => {
   it('keeps only recent turns and puts the system message first', () => {
     const history = Array.from({ length: 12 }, (_, i) => ({ role: (i % 2 ? 'user' : 'assistant') as 'user' | 'assistant', content: `msg${i}` }))
     const out = buildAiMessages(history, learner)
-    expect(out).toHaveLength(9)
+    expect(out).toHaveLength(13)
     expect(out[0].role).toBe('system')
-    expect(out[1].content).toBe('msg4')
+    expect(out[1].content).toBe('msg0')
     expect(out.at(-1)?.content).toBe('msg11')
   })
 
@@ -40,6 +40,20 @@ describe('Lino AI client', () => {
     const clean = cleanAiText(raw)
     expect(clean).not.toMatch(/\d+\./)
     expect(clean).toContain('یادگیری زبان ساده است. تمرین مداوم کمک میکند.')
+  })
+
+  it('includes rich learner identity, goal and conversation topics in the prompt', () => {
+    const rich: AiLearner = { ...learner, goal: 'travel', goalLabel: 'سفر', goalHint: 'فرودگاه، هتل، رستوران',
+      interests: ['سفر', 'غذا'], totalXp: 820, hearts: 4, gems: 12, lessonsDone: 7, lessonsTotal: 31,
+      accuracyPct: 76, weakGrammar: ['present-perfect'], podcastsDone: 2, booksRead: 1 }
+    const sys = buildSystemPrompt(rich)
+    expect(sys).toContain('GOAL=سفر')
+    expect(sys).toContain('INTERESTS=سفر، غذا')
+    expect(sys).toContain('LESSONS=7/31')
+    expect(sys).toContain('QUIIZ_ACCURACY'.replace('QUIIZ','QUIZ') + '=76%')
+    expect(sys).toContain('WEAK_GRAMMAR=present-perfect')
+    expect(sys).toContain('at the airport check-in')
+    expect(conversationTopics(rich)).toContain('gentle practice on present-perfect')
   })
 
   it('posts to the proxy with a client token, never an upstream key', async () => {

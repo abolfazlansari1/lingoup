@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowRight, Check, ChevronLeft, GraduationCap, X } from 'lucide-react'
 import { Badge, Button, Modal, ProgressBar, TextField } from '@/components/ui'
 import { Mascot } from '@/components/Mascot'
+import { BirdMark } from '@/components/BirdMark'
 import { avatarColors, avatarEmojis, dailyOptions, dailyXpTarget, goals, interests, levels, levelLabel } from '@/data/options'
 import { placementQuestions, recommendLevel } from '@/data/placement'
 import { allLessons } from '@/data/curriculum'
@@ -77,7 +78,7 @@ export function Onboarding() {
                   <span className="absolute -right-8 top-16 rotate-[7deg] rounded-2xl border border-line bg-surface px-2.5 py-1.5 text-[11px] font-black shadow-lift">📚 کتاب داستان</span>
                   <span className="absolute -bottom-2 -left-7 rotate-[5deg] rounded-2xl border border-line bg-surface px-2.5 py-1.5 text-[11px] font-black shadow-lift">🎙️ دستیار صوتی</span>
                 </div>
-                <h1 className="text-4xl font-black leading-tight">لینگو<span className="text-gradient">آپ</span></h1>
+                <div className="flex items-center gap-2"><BirdMark size={44} /><h1 className="text-4xl font-black leading-tight">لینگو<span className="text-gradient">آپ</span></h1></div>
                 <p className="max-w-[19rem] leading-8 text-muted">انگلیسی را قدم‌به‌قدم و با تمرین روزانه یاد بگیر؛ از اولین کلمه تا گفت‌وگوی روان. همه‌چیز روی گوشی خودت ذخیره می‌شود و آفلاین کار می‌کند.</p>
                 <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-bold text-muted">
                   <span className="rounded-full bg-surface px-2.5 py-1 shadow-sm">{faNum(allLessons.length)} درس</span>

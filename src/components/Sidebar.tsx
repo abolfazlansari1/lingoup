@@ -1,5 +1,5 @@
 import { BookOpen, BookText, Compass, Flame, Headphones, Home, Library, Medal, Mic, Sparkles, Trophy, UserRound, Zap } from 'lucide-react'
-import { Mascot } from '@/components/Mascot'
+import { BirdMark } from '@/components/BirdMark'
 import { ProgressBar } from '@/components/ui'
 import { dailyXpTarget, levelLabel } from '@/data/options'
 import { useApp } from '@/store/useApp'
@@ -31,7 +31,7 @@ export function Sidebar({ tab, onChange }: { tab: MainTab; onChange: (t: MainTab
   return (
     <aside className="flex h-full w-[268px] shrink-0 flex-col gap-4 overflow-y-auto border-l border-line/70 bg-surface/70 p-5 backdrop-blur-xl no-scrollbar">
       <div className="flex items-center gap-3 px-1">
-        <Mascot size={48} mood="happy" />
+        <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#9B5CFF] to-[#5B21B6] shadow-glow"><BirdMark size={34} /></div>
         <div>
           <p className="text-xl font-black leading-6">لینگو<span className="text-gradient">آپ</span></p>
           <p className="text-[10px] font-bold tracking-wide text-muted">LINGOUP · ENGLISH FOR LIFE</p>

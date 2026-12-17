@@ -2,7 +2,8 @@ import { describe, expect, it, beforeEach, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { Mixed } from '@/components/Mixed'
 import { speechRate } from '@/utils/speech'
-import { maybeRemind } from '@/utils/notifications'
+import { maybeRemind, reminderBody } from '@/utils/notifications'
+import { useUi } from '@/store/useUi'
 
 describe('Persian mixed text rendering', () => {
   it('isolates an English sentence as one LTR run so its word order stays intact', () => {
@@ -52,6 +53,15 @@ describe('daily reminder', () => {
     })
   })
 
+  it('builds a relevant reminder from the learner state', () => {
+    const text = reminderBody({ name: 'آرش', streak: 6, dueWords: 9, goalLabel: 'مکالمه روزمره', dailyXp: 10, targetXp: 40 })
+    expect(text).toContain('آرش')
+    expect(text).toContain('10 از 40')
+    expect(text).toContain('9 کلمه')
+    expect(text).toContain('مکالمه روزمره')
+    expect(text).toContain('استریک 6')
+  })
+
   it('notifies at most once per day and never when the goal is done', () => {
     const seen: string[] = []
     vi.stubGlobal('Notification', class {
@@ -67,5 +77,28 @@ describe('daily reminder', () => {
     maybeRemind(19, () => true)
     expect(seen).toHaveLength(1)
     vi.useRealTimers()
+  })
+})
+
+describe('in-app back navigation', () => {
+  it('returns to the previous screen instead of leaving the app', () => {
+    const ui = useUi.getState()
+    ui.setTab('home'); useUi.setState({ previous: [], assistantOpen: false, exploreView: 'home' })
+    ui.goExplore('grammar')
+    expect(useUi.getState().exploreView).toBe('grammar')
+    expect(useUi.getState().back()).toBe(true)
+    expect(useUi.getState().exploreView).toBe('home')
+    useUi.getState().setTab('vocab')
+    expect(useUi.getState().tab).toBe('vocab')
+    expect(useUi.getState().back()).toBe(true)
+    expect(useUi.getState().tab).toBe('home')
+  })
+
+  it('closes the assistant first and never exits at the root', () => {
+    useUi.setState({ tab: 'home', exploreView: 'home', previous: [], assistantOpen: false })
+    useUi.getState().openAssistant()
+    expect(useUi.getState().back()).toBe(true)
+    expect(useUi.getState().assistantOpen).toBe(false)
+    expect(useUi.getState().back()).toBe(false)
   })
 })

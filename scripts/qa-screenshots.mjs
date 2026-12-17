@@ -419,7 +419,7 @@ const scenarios = {
     await sleep(900)
     await shot('54-assistant-initial')
     const ask = async (msg, name) => {
-      await fill('input[aria-label="پیام به لینو"]', msg)
+      await fill('textarea[aria-label="پیام به لینو"]', msg)
       await js(`(() => { const b = document.querySelector('button[aria-label="ارسال پیام"]'); if (b) b.click(); })()`)
       await sleep(2600)
       await shot(name)

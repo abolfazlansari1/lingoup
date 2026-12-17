@@ -1,10 +1,11 @@
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { BottomNav } from '@/components/BottomNav'
 import { Sidebar } from '@/components/Sidebar'
 import { PhoneFrame } from '@/components/PhoneFrame'
 import { Toasts } from '@/components/ui'
 import { Mascot } from '@/components/Mascot'
+import { BirdMark } from '@/components/BirdMark'
 import { useLessonStates } from '@/features/learning-path/states'
 import { Dashboard } from '@/features/dashboard/Dashboard'
 import { useVocab } from '@/store/useVocab'
@@ -13,10 +14,12 @@ import { useApp } from '@/store/useApp'
 import { useUi } from '@/store/useUi'
 import type { Lesson } from '@/types'
 import { useMedia } from '@/utils/useMedia'
-import { dailyXpTarget } from '@/data/options'
+import { dailyXpTarget, goals } from '@/data/options'
 import { todayKey } from '@/utils/format'
-import { notificationPermission, maybeRemind, scheduleReminder } from '@/utils/notifications'
+import { maybeRemind, scheduleReminder } from '@/utils/notifications'
 import { stopAmbient, resumeAmbientIfEnabled } from '@/utils/ambient'
+import { App as CapacitorApp } from '@capacitor/app'
+import { Capacitor } from '@capacitor/core'
 
 const LearningPath = lazy(() => import('@/features/learning-path/LearningPath').then((m) => ({ default: m.LearningPath })))
 const LessonPlayer = lazy(() => import('@/features/lessons/LessonPlayer').then((m) => ({ default: m.LessonPlayer })))
@@ -31,7 +34,7 @@ function Loading() {
   return (
     <div className="app-bg grid h-full min-h-[100dvh] place-items-center">
       <div className="flex flex-col items-center gap-4">
-        <Mascot size={130} mood="happy" />
+        <div className="grid size-24 place-items-center rounded-[1.8rem] bg-gradient-to-br from-[#9B5CFF] to-[#5B21B6] shadow-glow"><BirdMark size={72} /></div>
         <p className="text-lg font-black">لینگو<span className="text-gradient">آپ</span></p>
         <div className="h-2 w-40 overflow-hidden rounded-full bg-surface2">
           <div className="h-full w-1/2 animate-shimmer rounded-full bg-gradient-to-l from-brand via-electric to-brand bg-[length:200%_100%]" />
@@ -52,14 +55,40 @@ export default function App() {
   const desktop = useMedia('(min-width: 1024px) and (pointer: fine)')
   const prefersDark = useMedia('(prefers-color-scheme: dark)')
 
+  // Hardware / browser back: stay inside the app and walk the in-app screen stack.
+  const lessonRef = useRef(lesson)
+  lessonRef.current = lesson
+  useEffect(() => {
+    const handleBack = () => {
+      if (lessonRef.current) { setLesson(null); return true }
+      return useUi.getState().back()
+    }
+    let remove: (() => void) | undefined
+    void CapacitorApp.addListener('backButton', () => { handleBack() }).then((h) => { remove = () => h.remove() }).catch(() => undefined)
+    if (Capacitor.isNativePlatform()) return () => remove?.()
+    window.history.pushState({ lingoup: true }, '')
+    const onPop = () => {
+      if (!handleBack()) window.history.pushState({ lingoup: true }, '')
+    }
+    window.addEventListener('popstate', onPop)
+    return () => { window.removeEventListener('popstate', onPop); remove?.() }
+  }, [])
+
   useEffect(() => { void hydrate(); void useVocab.getState().load() }, [hydrate])
 
   // Daily reminder: local notification, at most once a day, only while the goal is open.
   useEffect(() => {
-    if (!profile || !settings.notifications || notificationPermission() !== 'granted') return
+    if (!profile || !settings.notifications) return
+    const st = useApp.getState()
     const goalDone = () => (useApp.getState().progress.dailyXp[todayKey()] ?? 0) >= (dailyXpTarget[profile.dailyMinutes] ?? 40)
-    maybeRemind(settings.reminderHour, goalDone)
-    return scheduleReminder(settings.reminderHour, goalDone)
+    const info = {
+      name: profile.name, streak: st.progress.streak, dailyXp: st.progress.dailyXp[todayKey()] ?? 0,
+      targetXp: dailyXpTarget[profile.dailyMinutes] ?? 40,
+      dueWords: Object.values(useVocab.getState().cards).filter((c) => c.due <= Date.now()).length,
+      goalLabel: goals.find((g) => g.id === profile.goal)?.label,
+    }
+    maybeRemind(settings.reminderHour, goalDone, info, (text) => st.toast(text, 'info'))
+    return scheduleReminder(settings.reminderHour, info)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.name, settings.notifications, settings.reminderHour])
 

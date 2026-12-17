@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowUp, Bot, Mic, RotateCcw, Square, Volume2, VolumeX, X } from 'lucide-react'
+import { ArrowUp, Bot, Copy, Mic, RotateCcw, Square, Volume2, VolumeX, X } from 'lucide-react'
 import { Mascot } from '@/components/Mascot'
 import { Mixed } from '@/components/Mixed'
 import { assistantLines as L } from '@/data/assistant/lines'
@@ -13,7 +13,9 @@ import { useOnline } from '@/utils/useOnline'
 import { cancelSpeech, recognitionSupported, speak, speakFa, startRecognition } from '@/utils/speech'
 import type { AssistantAction, AssistantReply, AssistantState } from '@/types'
 import { initialAssistantState, openingReply, respond, type AssistantContext } from './engine'
-import { AI_MODELS, askLino, type AiChatMessage } from '@/utils/ai'
+import { AI_MODELS, askLino, type AiChatMessage, type AiLearner } from '@/utils/ai'
+import { allLessons } from '@/data/curriculum'
+import { goals, interests, levelLabel } from '@/data/options'
 
 interface Msg {
   id: number
@@ -51,6 +53,7 @@ export function VoiceAssistant() {
   const [state, setState] = useState<AssistantState>(initialAssistantState)
   const [voiceOn, setVoiceOn] = useState(settings.assistantVoice)
   const idRef = useRef(1)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const stopRef = useRef<null | (() => void)>(null)
   const timers = useRef<number[]>([])
@@ -73,6 +76,34 @@ export function VoiceAssistant() {
     currentLesson: current,
     state: st,
   })
+
+  const buildLearner = (): AiLearner => {
+    const goal = goals.find((g) => g.id === profile?.goal)
+    const acc = progress.accuracy.total ? Math.round((progress.accuracy.correct / progress.accuracy.total) * 100) : undefined
+    const weak = Object.entries(progress.grammar)
+      .filter(([, v]) => v < 70)
+      .sort((a, b) => a[1] - b[1])
+      .slice(0, 3)
+      .map(([id]) => id)
+    const ctx = buildCtx(state)
+    return {
+      ...ctx,
+      levelLabel: levelLabel(ctx.level),
+      goal: profile?.goal,
+      goalLabel: goal?.label,
+      goalHint: goal?.hint,
+      interests: (profile?.interests ?? []).map((id) => interests.find((i) => i.id === id)?.label ?? id),
+      totalXp: progress.xp,
+      hearts: progress.hearts,
+      gems: progress.gems,
+      lessonsDone: Object.keys(progress.completed).length,
+      lessonsTotal: allLessons.length,
+      accuracyPct: acc,
+      weakGrammar: weak,
+      podcastsDone: Object.values(progress.podcasts).filter((p) => p.completed).length,
+      booksRead: Object.values(progress.books).filter((b) => (b.percent ?? 0) >= 100).length,
+    }
+  }
 
   const speakReply = (r: Pick<Msg, 'fa' | 'speak' | 'speakLang'>) => {
     if (!voiceOn) return
@@ -128,7 +159,7 @@ export function VoiceAssistant() {
       .filter((m) => (m.role === 'me' || m.role === 'lino') && m.fa)
       .slice(-8)
       .map((m) => ({ role: m.role === 'me' ? 'user' : 'assistant', content: m.fa }))
-    askLino(history, ctx, { signal: ctrl.signal, model: AI_MODELS.includes(settings.aiModel as typeof AI_MODELS[number]) ? settings.aiModel : undefined })
+    askLino(history, buildLearner(), { signal: ctrl.signal, model: AI_MODELS.includes(settings.aiModel as typeof AI_MODELS[number]) ? settings.aiModel : undefined })
       .then((answer) => {
         if (ctrl.signal.aborted) return
         setTyping(false)
@@ -166,6 +197,13 @@ export function VoiceAssistant() {
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
   }, [messages, typing])
+
+  useEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(112, el.scrollHeight)}px`
+  }, [input])
 
   const resetChat = () => {
     aiAbort.current?.abort(); setTyping(false)
@@ -270,7 +308,11 @@ export function VoiceAssistant() {
               )}
               <div className={cn('max-w-[82%] space-y-2 rounded-[1.4rem] px-4 py-3 text-[13px] leading-7 shadow-lg',
                 m.role === 'me' ? 'rounded-tr-md bg-gradient-to-br from-[#7C5CFF] to-[#4B7BFF] text-white' : 'rounded-tl-md border border-white/10 bg-white/[0.09] text-white/95 backdrop-blur-xl')}>
-                <p className="fa-prose whitespace-pre-line"><Mixed text={m.fa} /></p>
+                <div className="flex items-start gap-2">
+                  <p className="fa-prose min-w-0 flex-1 whitespace-pre-line"><Mixed text={m.fa} /></p>
+                  {m.role === 'lino' && <button aria-label="کپی پاسخ لینو" title="کپی پاسخ" onClick={() => { void navigator.clipboard?.writeText(m.fa); toast('پاسخ کپی شد.', 'success') }}
+                    className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-white/45 transition hover:bg-white/10 hover:text-white"><Copy size={12} /></button>}
+                </div>
                 {m.en && (
                   <div className="flex items-start gap-2 rounded-2xl bg-black/20 px-3 py-2">
                     <button aria-label="پخش جمله انگلیسی" onClick={() => { setSpeaking(true); speak(m.speak ?? m.en!, false, () => setSpeaking(false), 'a') }} className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-white/15 text-white"><Volume2 size={14} /></button>
@@ -293,7 +335,15 @@ export function VoiceAssistant() {
 
       {/* actions + composer */}
       <div className="safe-bottom relative z-10 border-t border-white/10 bg-[#0B0820]/70 px-4 pb-3 pt-3 backdrop-blur-2xl">
-        {lastActions.length > 0 && !typing && (
+        {messages.length <= 1 && !typing && !input && (
+          <div className="no-scrollbar -mx-1 mb-2 flex gap-2 overflow-x-auto px-1 pb-0.5">
+            {['یه جمله انگلیسی یادم بده', 'درباره سفر حرف بزنیم', 'چطور تمرین کنم؟'].map((q) => (
+              <button key={q} onClick={() => { setInput(q); inputRef.current?.focus() }}
+                className="min-h-8 shrink-0 rounded-full border border-brand/25 bg-brand/15 px-3 text-[11px] font-bold text-[#CFC0FF] transition hover:bg-brand/25">{q}</button>
+            ))}
+          </div>
+        )}
+        {lastActions.length > 0 && !typing && messages.length > 1 && (
           <div className="no-scrollbar -mx-1 mb-2.5 flex gap-2 overflow-x-auto px-1 pb-0.5">
             {lastActions.map((a) => (
               <button key={a.label} onClick={() => onAction(a)}
@@ -309,11 +359,15 @@ export function VoiceAssistant() {
             {listening ? <Square size={18} /> : <Mic size={20} />}
             {listening && <span className="absolute inset-0 animate-pingSlow rounded-2xl border-2 border-coral/60" />}
           </button>
-          <form className="flex min-w-0 flex-1 items-end gap-2 rounded-[1.4rem] border border-white/15 bg-white/10 p-1.5 pr-4" onSubmit={(e) => { e.preventDefault(); send(input) }}>
-            <input value={input} onChange={(e) => setInput(e.target.value)} onFocus={() => { if (speaking) { cancelSpeech(); setSpeaking(false) } }} placeholder={state.mode === 'conversation' || state.mode === 'pronounce' ? 'Type or speak in English…' : 'پیامت را بنویس…'}
-              aria-label="پیام به لینو" className={cn('min-h-9 min-w-0 flex-1 bg-transparent text-sm font-semibold text-white outline-none placeholder:text-white/40', (state.mode === 'conversation' || state.mode === 'pronounce') && 'ltr')} />
+          <form className="flex min-w-0 flex-1 items-end gap-2 rounded-[1.4rem] border border-white/15 bg-white/10 p-1.5 pr-4 focus-within:border-brand/60 focus-within:bg-white/[0.14]" onSubmit={(e) => { e.preventDefault(); send(input) }}>
+            <textarea ref={inputRef} rows={1} value={input} onChange={(e) => setInput(e.target.value)}
+              onFocus={() => { if (speaking) { cancelSpeech(); setSpeaking(false) } }}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input) } }}
+              placeholder={state.mode === 'conversation' || state.mode === 'pronounce' ? 'Type or speak in English…' : 'پیامت را بنویس… (Enter ارسال)'}
+              aria-label="پیام به لینو"
+              className={cn('no-scrollbar max-h-28 min-h-9 min-w-0 flex-1 resize-none bg-transparent py-2 text-sm font-semibold leading-6 text-white outline-none placeholder:text-white/40', (state.mode === 'conversation' || state.mode === 'pronounce') && 'ltr text-start')} />
             <button type="submit" aria-label="ارسال پیام" disabled={!input.trim() || typing}
-              className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand to-electric text-white shadow-glow transition active:scale-90 disabled:opacity-40">
+              className="mb-0.5 grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand to-electric text-white shadow-glow transition hover:brightness-110 active:scale-90 disabled:opacity-40">
               <ArrowUp size={18} />
             </button>
           </form>

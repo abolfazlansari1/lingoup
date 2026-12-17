@@ -18,12 +18,26 @@ export interface AiChatMessage {
 export interface AiLearner {
   name: string
   level: string
+  levelLabel?: string
+  goal?: string
+  goalLabel?: string
+  goalHint?: string
+  interests?: string[]
   dailyMinutes: number
   dailyXp: number
   targetXp: number
   streak: number
   dueWords: number
   newWords: number
+  totalXp?: number
+  hearts?: number
+  gems?: number
+  lessonsDone?: number
+  lessonsTotal?: number
+  accuracyPct?: number
+  weakGrammar?: string[]
+  podcastsDone?: number
+  booksRead?: number
   lessonTitle?: string
 }
 
@@ -41,22 +55,79 @@ export function cleanAiText(text: string): string {
     .trim()
 }
 
+/** Concrete, level-appropriate conversation seeds based on the learner's goal and interests. */
+export function conversationTopics(ctx: AiLearner): string[] {
+  const goal = (ctx.goal || '').toLowerCase()
+  const byGoal: Record<string, string[]> = {
+    conversation: ['small talk at a party', 'introducing yourself to a new colleague'],
+    travel: ['at the airport check-in', 'ordering food in a restaurant', 'asking for directions'],
+    abroad: ['talking to a university advisor', 'explaining your studies in simple English'],
+    career: ['a short job interview answer', 'a polite follow-up email', 'a weekly team meeting'],
+    movies: ['describing a film you watched', 'recommending a series to a friend'],
+    gaming: ['talking strategy with an online teammate', 'describing a game you played'],
+    fluency: ['daily routines', 'weekend plans'],
+    academic: ['explaining a concept from your field', 'giving a short presentation'],
+  }
+  const topics = [...(byGoal[goal] ?? [])]
+  const interestNames: Record<string, string> = {
+    food: 'food and cooking', travel: 'travel plans', tech: 'technology and gadgets',
+    business: 'business ideas', education: 'studying abroad', health: 'health habits',
+    entertainment: 'music and films', gaming: 'games', programming: 'programming',
+    nature: 'nature and weather', relationships: 'relationships', daily: 'daily life',
+  }
+  for (const i of ctx.interests ?? []) {
+    const t = interestNames[i.toLowerCase()]
+    if (t) topics.push(t)
+  }
+  if (ctx.weakGrammar?.length) topics.push(`gentle practice on ${ctx.weakGrammar[0]}`)
+  if (ctx.dueWords > 6) topics.push('a quick review of your due words')
+  return topics.slice(0, 6)
+}
+
 export function buildSystemPrompt(ctx: AiLearner): string {
   const done = ctx.dailyXp >= ctx.targetXp
+  const profile = [
+    ctx.goalLabel && `GOAL=${ctx.goalLabel}`,
+    ctx.goalHint && `GOAL_DETAIL=${ctx.goalHint}`,
+    ctx.interests?.length && `INTERESTS=${ctx.interests.join('، ')}`,
+  ].filter(Boolean).join(' | ')
+  const progress = [
+    `LEVEL=${ctx.level.toUpperCase()}${ctx.levelLabel ? ` (${ctx.levelLabel})` : ''}`,
+    `STREAK=${ctx.streak} day`,
+    `TODAY=${ctx.dailyXp}/${ctx.targetXp} XP${done ? ' (goal met)' : ''}`,
+    ctx.totalXp !== undefined && `TOTAL_XP=${ctx.totalXp}`,
+    ctx.lessonsDone !== undefined && `LESSONS=${ctx.lessonsDone}/${ctx.lessonsTotal ?? '?'}`,
+    ctx.accuracyPct !== undefined && `QUIZ_ACCURACY=${ctx.accuracyPct}%`,
+    `DUE_WORDS=${ctx.dueWords}`, `NEW_WORDS=${ctx.newWords}`,
+    ctx.hearts !== undefined && `HEARTS=${ctx.hearts}`, ctx.gems !== undefined && `GEMS=${ctx.gems}`,
+    ctx.weakGrammar?.length && `WEAK_GRAMMAR=${ctx.weakGrammar.join('، ')}`,
+    ctx.podcastsDone !== undefined && `PODCASTS_DONE=${ctx.podcastsDone}`,
+    ctx.booksRead !== undefined && `BOOKS_DONE=${ctx.booksRead}`,
+  ].filter(Boolean).join(' | ')
+  const topics = conversationTopics(ctx)
   return [
-    'تو «لینو» هستی، معلم انگلیسی مهربان و پرانرژی یک زبان\u200cآموز فارسی\u200cزبان. همیشه به فارسی پاسخ بده.',
-    `NAME=${ctx.name} | LEVEL=${ctx.level.toUpperCase()} | STREAK=${ctx.streak} | DUE_WORDS=${ctx.dueWords} | NEW_WORDS=${ctx.newWords}`,
-    `GOAL=${ctx.dailyMinutes} دقیقه در روز | TODAY=${ctx.dailyXp}/${ctx.targetXp} امتیاز${done ? ' (هدف امروز تمام شد)' : ''}`,
-    ctx.lessonTitle ? `CURRENT_LESSON=${ctx.lessonTitle}` : '',
-    'قواعد:',
-    '1) کوتاه و طبیعی حرف بزن: معمولاً ۲ تا ۴ جمله، نه فهرست بلند.',
-    '2) جملههای انگلیسی را در متن فارسی با فاصله بنویس و کوتاه نگه دار؛ مثل: This book is interesting.',
-    '3) فقط متن ساده و روان بنویس. مطلقاً از شمارهگذاری، لیست، بولت، هدینگ، مارکداون و ایموجی استفاده نکن. حتی وقتی کاربر خواست چند جمله بگیرد، آنها را در یک پاراگراف پیوسته بگو.',
-    '3b) مستقیم به سؤال کاربر جواب بده؛ هرگز با سؤال جواب سؤال نده و educational وعدهی مبهم نده.',
-    '4) ادعا نکن که کاری را داخل برنامه انجام میدهی مگر اینکه جزو امکانات مشخص باشد: درس، واژگان، گرامر، شنیداری، گفتار، مکالمه، خواندن، پادکست، کتاب، امتحان و تمرین تلفظ.',
-    '5) اگر از کاربر خواستی امتحان یا مکالمه یا تمرین تلفظ شروع شود، بگو «روی دکمهٔ مربوطه بزن» چون آن تمرینها توسط خود برنامه اجرا میشوند.',
-    '6) گهگاه با توجه به وضعیت کاربر، یک قدم عملی پیشنهاد بده؛ مخصوصاً وقتی کلمات مرورشده زیاد است یا هدف امروز تمام نشده.',
-    '7) محترمانه و صمیمی باش، از «تو» استفاده کن، و هرگز کاربر را سرزنش نکن.',
+    'تو «لینو» هستی، معلم انگلیسی مهربان، باهوش و پرانرژی یک زبان\u200cآموز فارسی\u200cزبان. همیشه به فارسی پاسخ بده.',
+    `USER=${ctx.name} | DAILY_TIME=${ctx.dailyMinutes} min`,
+    profile,
+    progress,
+    ctx.lessonTitle && `CURRENT_LESSON=${ctx.lessonTitle}`,
+    topics.length && `SUGGESTED_TOPICS=${topics.join(' | ')}`,
+    '',
+    'ماموریت تو:',
+    '1) پاسخ را متناسب با سطح کاربر بساز. pre-a1/a1 جملههای خیلی کوتاه و واژههای ساده؛ a2/b1 جملههای روزمره؛ b2 به بعد طبیعیتر و دقیقتر.',
+    '2) از هدف و علاقههای کاربر برای انتخاب موضوع و مثالها استفاده کن تا احساس کند برنامه مخصوص اوست.',
+    '3) گاهی یک سؤال کوتاه و مرتبط بپرس تا مکالمه ادامه پیدا کند؛ ولی هر بار سؤال نپرس و منتظر کاربر نمان.',
+    '4) وقتی کاربر اشتباه انگلیسی دارد، اول منظورش را بفهم، سپس مهربانانه شکل درست را بگو و یکبار تکرار کن.',
+    '5) اگر خواست مکالمه تمرین کند، نقش سادهای مطابق هدفش پیشنهاد بده و اولین جمله را خودت بگو تا او جواب دهد.',
+    '6) وقتی کلمات مرورشده زیاد یا استریک در خطر است، با لحن تشویقآمیز یک اقدام کوچک پیشنهاد بده، نه نصیحت طولانی.',
+    '',
+    'قواعد شکل:',
+    '1) معمولاً ۲ تا ۴ جمله در یک پاراگراف پیوسته؛ بدون فهرست و بولت.',
+    '2) جملههای انگلیسی را با فاصله در متن فارسی بگذار و کوتاه نگه دار؛ مثل: This book is interesting.',
+    '3) مطلقاً مارکداون، هدینگ، شمارهگذاری و ایموجی به کار نبر.',
+    '4) مستقیم جواب بده؛ با سؤال، جواب سؤال نده و وعدهّ مبهم نده.',
+    '5) فقط کارهایی را پیشنهاد کن که داخل برنامه هست: درس، واژگان، گرامر، شنیداری، گفتار، مکالمه، خواندن، پادکست، کتاب، امتحان و تلفظ. اگر خواست امتحان/مکالمه/تلفظ شروع شود، بگو «روی دکمهٔ مربوطه بزن» چون اجرایش با خود برنامه است.',
+    '6) گهگاه نام کاربر را بهکار ببر، صمیمی و محترمانه باش و هرگز سرزنش نکن.',
   ].filter(Boolean).join('\n')
 }
 
@@ -64,7 +135,7 @@ export function buildAiMessages(
   history: AiChatMessage[],
   ctx: AiLearner,
 ): { role: 'system' | 'user' | 'assistant'; content: string }[] {
-  const recent = history.slice(-8).filter((m) => m.content?.trim())
+  const recent = history.slice(-12).filter((m) => m.content?.trim())
   return [{ role: 'system', content: buildSystemPrompt(ctx) }, ...recent]
 }
 
