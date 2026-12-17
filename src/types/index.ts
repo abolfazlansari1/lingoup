@@ -23,6 +23,14 @@ export interface Settings {
   notifications: boolean
   /** Local daily reminder hour (0-23). */
   reminderHour: number
+  /** Use the online AI brain for free-form chat (falls back to the offline engine). */
+  aiEnabled: boolean
+  /** CORS proxy endpoint that holds the upstream API key. */
+  aiEndpoint: string
+  /** Client token accepted by the proxy (not the upstream key). */
+  aiToken: string
+  /** Upstream model name selected on the proxy. */
+  aiModel: string
 }
 
 export interface Profile {

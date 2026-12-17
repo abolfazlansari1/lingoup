@@ -10,6 +10,9 @@ const SETTINGS_KEY = 'lingoup.settings'
 export const defaultSettings: Settings = {
   theme: 'system', fontSize: 'md', sound: true, music: false, haptics: true, phonePreview: false, bundledAudio: true,
   naturalVoice: true, assistantVoice: true, assistantRate: 1, autoTranslation: false, notifications: false, reminderHour: 19,
+  aiEnabled: true,
+  aiEndpoint: 'https://wbapp-3pclen32cizhrftrv6u5iu.apps.workbuddy.host/chat?sharecode=J54Y7JOY66',
+  aiToken: 'mPsb6lvhAMMi82AUImB31OMU', aiModel: 'gpt-4o-mini',
 }
 
 export const EMPTY_DAILY: DailyStats = {

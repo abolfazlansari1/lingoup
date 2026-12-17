@@ -13,6 +13,7 @@ import { useOnline } from '@/utils/useOnline'
 import { cancelSpeech, recognitionSupported, speak, speakFa, startRecognition } from '@/utils/speech'
 import type { AssistantAction, AssistantReply, AssistantState } from '@/types'
 import { initialAssistantState, openingReply, respond, type AssistantContext } from './engine'
+import { AI_MODELS, askLino, type AiChatMessage } from '@/utils/ai'
 
 interface Msg {
   id: number
@@ -54,6 +55,8 @@ export function VoiceAssistant() {
   const stopRef = useRef<null | (() => void)>(null)
   const timers = useRef<number[]>([])
   const startedRef = useRef(false)
+  const aiAbort = useRef<AbortController | null>(null)
+  const aiFailedOnce = useRef(false)
 
   const dueWords = useMemo(() => Object.values(cards).filter((c) => c.due <= Date.now()).length, [cards])
   const newWords = useMemo(() => Object.values(cards).filter((c) => c.reviews === 0).length, [cards])
@@ -105,13 +108,42 @@ export function VoiceAssistant() {
     setMessages((m) => [...m, { id: idRef.current++, role: 'me', fa: text }])
     incrementAssistant()
     setTyping(true)
-    const delay = 450 + Math.min(1100, text.length * 22)
-    const timer = window.setTimeout(() => {
-      const reply = respond(text, buildCtx(state))
-      setTyping(false)
-      pushLino(reply)
-    }, delay)
-    timers.current.push(timer)
+
+    const ctx = buildCtx(state)
+    // Deterministic modes (quiz / conversation / pronunciation) stay on-device so scoring never drifts.
+    const useAi = settings.aiEnabled && online && state.mode === 'idle'
+    if (!useAi) {
+      const delay = 450 + Math.min(1100, text.length * 22)
+      const timer = window.setTimeout(() => {
+        setTyping(false)
+        pushLino(respond(text, ctx))
+      }, delay)
+      timers.current.push(timer)
+      return
+    }
+
+    const ctrl = new AbortController()
+    aiAbort.current = ctrl
+    const history: AiChatMessage[] = messages
+      .filter((m) => (m.role === 'me' || m.role === 'lino') && m.fa)
+      .slice(-8)
+      .map((m) => ({ role: m.role === 'me' ? 'user' : 'assistant', content: m.fa }))
+    askLino(history, ctx, { signal: ctrl.signal, model: AI_MODELS.includes(settings.aiModel as typeof AI_MODELS[number]) ? settings.aiModel : undefined })
+      .then((answer) => {
+        if (ctrl.signal.aborted) return
+        setTyping(false)
+        pushLino({ fa: answer })
+      })
+      .catch(() => {
+        if (ctrl.signal.aborted) return
+        setTyping(false)
+        pushLino(respond(text, ctx))
+        if (!aiFailedOnce.current) {
+          aiFailedOnce.current = true
+          toast('نتوانستم به سرویس هوش مصنوعی وصل شوم؛ از حالت آفلاین استفاده میکنم.', 'info')
+        }
+      })
+      .finally(() => { if (aiAbort.current === ctrl) aiAbort.current = null })
   }
 
   // Initial greeting + optional seeded prompt
@@ -127,7 +159,7 @@ export function VoiceAssistant() {
       else speakReply(msg)
     }, 500)
     timers.current.push(t)
-    return () => { timers.current.forEach((x) => window.clearTimeout(x)); cancelSpeech(); stopRef.current?.() }
+    return () => { timers.current.forEach((x) => window.clearTimeout(x)); aiAbort.current?.abort(); cancelSpeech(); stopRef.current?.() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -136,6 +168,7 @@ export function VoiceAssistant() {
   }, [messages, typing])
 
   const resetChat = () => {
+    aiAbort.current?.abort(); setTyping(false)
     cancelSpeech(); setSpeaking(false)
     setState(initialAssistantState)
     const opening = openingReply(buildCtx(initialAssistantState))
@@ -171,7 +204,8 @@ export function VoiceAssistant() {
     return []
   }, [messages])
 
-  const status = listening ? 'در حال گوش دادن…' : typing ? 'لینو دارد فکر می‌کند…' : speaking ? 'لینو صحبت می‌کند…' : online ? 'آماده گفت‌وگو' : 'آفلاین — همه‌چیز روی دستگاه تو'
+  const aiLive = settings.aiEnabled && online && state.mode === 'idle'
+  const status = listening ? 'در حال گوش دادن…' : typing ? 'لینو دارد فکر می‌کند…' : speaking ? 'لینو صحبت می‌کند…' : online ? (aiLive ? 'آماده گفت‌وگو · هوش مصنوعی' : 'آماده گفت‌وگو · آفلاین') : 'آفلاین — همه‌چیز روی دستگاه تو'
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 z-[55] flex flex-col overflow-hidden bg-[#0B0820] text-white">
@@ -187,14 +221,17 @@ export function VoiceAssistant() {
       <div className="safe-top relative z-10 flex items-center gap-3 px-4 pb-2 pt-4">
         <button aria-label="بستن دستیار صوتی" onClick={() => { cancelSpeech(); close() }} className="grid size-10 place-items-center rounded-full bg-white/10 backdrop-blur transition hover:bg-white/20"><X size={20} /></button>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-base font-black">لینو <span className="font-bold text-white/50">· دستیار صوتی</span></h1>
+          <h1 className="flex items-center gap-2 truncate text-base font-black">
+            لینو <span className="font-bold text-white/50">· دستیار صوتی</span>
+            {aiLive && <span className="shrink-0 rounded-full bg-electric/25 px-2 py-0.5 text-[9px] font-bold text-[#B9E8FF]">AI</span>}
+          </h1>
           <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-white/60">
             <span className={cn('inline-block size-1.5 shrink-0 rounded-full', online ? 'bg-win' : 'bg-sun')} />
             <span className="truncate">{status}</span>
           </p>
         </div>
-        {speaking && <button aria-label="توقف صحبت لینو" onClick={() => { cancelSpeech(); setSpeaking(false) }}
-          className="grid size-10 place-items-center rounded-full bg-coral/80 text-white backdrop-blur transition hover:bg-coral"><Square size={15} /></button>}
+        {speaking || typing ? <button aria-label="توقف لینو" onClick={() => { aiAbort.current?.abort(); setTyping(false); cancelSpeech(); setSpeaking(false) }}
+          className="grid size-10 place-items-center rounded-full bg-coral/80 text-white backdrop-blur transition hover:bg-coral"><Square size={15} /></button> : null}
         <button aria-label={voiceOn ? 'خاموش کردن صدای لینو' : 'روشن کردن صدای لینو'} onClick={() => { setVoiceOn(!voiceOn); updateSettings({ assistantVoice: !voiceOn }); if (voiceOn) cancelSpeech() }}
           className={cn('grid size-10 place-items-center rounded-full backdrop-blur transition', voiceOn ? 'bg-white/15 text-white' : 'bg-white/5 text-white/40')}>
           {voiceOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
@@ -215,7 +252,9 @@ export function VoiceAssistant() {
             <Wave active={speaking || listening || typing} />
           </div>
           <p className="text-[12px] leading-6 text-white/70">
-            {speaking ? 'لینو با صدای طبیعی دارد جوابت را می‌خواند. هر وقت خواستی می‌توانی صحبتش را قطع کنی و بنویسی.' : listening ? 'هرچه می‌خواهی بگو؛ لینو گوش می‌دهد.' : typing ? 'یک لحظه صبر کن…' : 'به فارسی یا انگلیسی بنویس یا میکروفون را بزن. لینو مکالمه، تمرین و توضیح‌ها را آفلاین و روی دستگاهت انجام می‌دهد.'}
+            {speaking ? 'لینو با صدای طبیعی دارد جوابت را می‌خواند. هر وقت خواستی می‌توانی صحبتش را قطع کنی و بنویسی.' : listening ? 'هرچه می‌خواهی بگو؛ لینو گوش می‌دهد.' : typing ? 'یک لحظه صبر کن…' : aiLive
+              ? 'به فارسی یا انگلیسی بنویس یا میکروفون را بزن. گفتگوی آزاد با لینو باهوش، تمرینها آفلاین.'
+              : ' به فارسی یا انگلیسی بنویس یا میکروفون را بزن. لینو مکالمه، تمرین و توضیحها را آفلاین و روی دستگاهت انجام می‌دهد.'}
           </p>
         </div>
       </div>
@@ -279,7 +318,9 @@ export function VoiceAssistant() {
             </button>
           </form>
         </div>
-        <p className="mt-2 text-center text-[10px] leading-5 text-white/40">لینو یک دستیار آفلاین است؛ برای مکالمه آزاد و بی‌نهایت به مدل زبانی متصل نیست، اما مکالمه‌های نوشته‌شده، تمرین‌ها و توضیح‌ها را بدون اینترنت انجام می‌دهد.</p>
+        <p className="mt-2 text-center text-[10px] leading-5 text-white/40">{aiLive
+          ? 'لینو حالا به مدل زبانی متصل است و می‌تواند آزادانه حرف بزند. اگر اینترنت نباشد، به موتور آفلاین برمی‌گردد.'
+          : 'لینو در حالت آفلاین است؛ مکالمه‌های نوشته‌شده، تمرین‌ها و توضیح‌ها بدون اینترنت کار می‌کنند.'}</p>
       </div>
     </motion.div>
   )

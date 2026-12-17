@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  Award, Bell, BookOpen, Clock, Download, Flame, Info, Languages, Library, Medal, Mic, Pencil, RotateCcw,
+  Award, Bell, Bot, BookOpen, Clock, Download, Flame, Info, Languages, Library, Medal, Mic, Pencil, RotateCcw,
   ShieldCheck, Smartphone, Sparkles, Target, Upload, Volume2, Zap,
 } from 'lucide-react'
 import { Badge, Button, Card, IconBubble, Modal, ProgressBar, RingProgress, SectionHeader, Select, Tabs, TextField, Toggle } from '@/components/ui'
@@ -18,6 +18,7 @@ import { useVocab } from '@/store/useVocab'
 import { useUi } from '@/store/useUi'
 import { cn, faNum, todayKey } from '@/utils/format'
 import { speak, speakFa } from '@/utils/speech'
+import { AI_MODELS, askLino } from '@/utils/ai'
 import type { CefrLevel, FontSize, Profile, ThemeMode } from '@/types'
 
 const weekdays = ['ی', 'د', 'س', 'چ', 'پ', 'ج', 'ش']
@@ -195,17 +196,39 @@ export function ProfileScreen() {
             </SettingRow>
             <SettingRow icon={<Sparkles size={17} />} title="ترجیح صدای طبیعی مرورگر" desc="اگر کلیپ داخلی خاموش باشد، بهترین صدای مرورگر انتخاب می‌شود">
               <Toggle label="صدای طبیعی مرورگر" checked={settings.naturalVoice} onChange={(naturalVoice) => updateSettings({ naturalVoice })} />
-            <div>
-              <p className="mb-1.5 text-xs font-bold text-muted">سرعت صدای لینو</p>
-              <Select<number> label="سرعت خواندن" value={settings.assistantRate}
-                options={[{ value: 0.8, label: 'آهسته' }, { value: 1, label: 'طبیعی' }, { value: 1.2, label: 'سریع' }]}
-                onChange={(assistantRate) => updateSettings({ assistantRate })} />
-            </div>
             </SettingRow>
+            <Select<number> label="سرعت صدای لینو" value={settings.assistantRate}
+              options={[{ value: 0.8, label: 'آهسته' }, { value: 1, label: 'طبیعی' }, { value: 1.2, label: 'سریع' }]}
+              onChange={(assistantRate) => updateSettings({ assistantRate })} />
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="soft" icon={<Volume2 size={15} />} onClick={() => speak('Hello! This is how I sound in English.', false)}>نمونه انگلیسی</Button>
               <Button size="sm" variant="soft" icon={<Sparkles size={15} />} onClick={() => speakFa('سلام! من لینو هستم؛ خوشحالم که کنارتم.')}>نمونه فارسی</Button>
             </div>
+          </Card>
+
+          <Card className="space-y-3.5">
+            <SectionHeader title="لینو و هوش مصنوعی" icon={<Bot size={18} className="text-electric" />} />
+            <SettingRow icon={<Bot size={17} />} title="لینوی باهوش" desc="گفتگوی آزاد با مدل زبانی؛ اگر وصل نشد، لینو به حالت آفلاین برمیگردد">
+              <Toggle label="هوش مصنوعی" checked={settings.aiEnabled} onChange={(aiEnabled) => updateSettings({ aiEnabled })} />
+            </SettingRow>
+            <Select<string> label="مدل زبانی" value={settings.aiModel}
+              options={AI_MODELS.map((m) => ({ value: m, label: m }))}
+              onChange={(aiModel) => updateSettings({ aiModel })} />
+            <p className="text-[11px] leading-5 text-muted">
+              کلید سرویس فقط روی سرور واسط نگهداری میشود و در برنامه یا مخزن گیت وجود ندارد. برای گفتگوی آزاد به اینترنت نیاز است؛ تمرینها و سایر بخشها آفلاین کار میکنند.
+            </p>
+            <Button size="sm" variant="soft" icon={<Zap size={15} />} onClick={async () => {
+              try {
+                const answer = await askLino([{ role: 'user', content: 'سلام' }], {
+                  name: profile?.name ?? 'دوست من', level: profile?.level ?? 'a1', dailyMinutes: profile?.dailyMinutes ?? 10,
+                  dailyXp: progress.dailyXp[todayKey()] ?? 0, targetXp: dailyXpTarget[profile?.dailyMinutes ?? 10] ?? 40,
+                  streak: progress.streak, dueWords: 0, newWords: 0,
+                }, { endpoint: settings.aiEndpoint, token: settings.aiToken, model: settings.aiModel })
+                toast(`اتصال برقرار است: ${answer.slice(0, 40)}`, 'success')
+              } catch (e) {
+                toast(`اتصال ناموفق: ${(e as Error).message}`, 'error')
+              }
+            }}>تست اتصال</Button>
           </Card>
 
           <Card className="space-y-3.5">
