@@ -159,13 +159,13 @@ function Reader({ book, onBack }: { book: Book; onBack: () => void }) {
     speak(chapterData.paragraphs[pIndex].en, false, () => {
       if (!playingRef.current) return
       if (pIndex + 1 < chapterData.paragraphs.length) {
-        window.setTimeout(() => { if (playingRef.current) playParagraph(chIndex, pIndex + 1) }, 280)
+        window.setTimeout(() => { if (playingRef.current) playParagraph(chIndex, pIndex + 1) }, 380)
       } else {
         playingRef.current = false
         setPlaying(false)
         markChapterDone(chIndex)
       }
-    })
+    }, 'a', { persona: chIndex % 4 })
   }
 
   const stop = () => { cancelSpeech(); playingRef.current = false; setPlaying(false); setActivePara(null) }

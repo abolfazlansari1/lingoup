@@ -13,7 +13,7 @@ import { useOnline } from '@/utils/useOnline'
 import { cancelSpeech, recognitionSupported, speak, speakFa, startRecognition } from '@/utils/speech'
 import type { AssistantAction, AssistantReply, AssistantState } from '@/types'
 import { initialAssistantState, openingReply, respond, type AssistantContext } from './engine'
-import { AI_MODELS, askLino, type AiChatMessage, type AiLearner } from '@/utils/ai'
+import { AI_MODELS, askLino, parseAiReply, type AiChatMessage, type AiLearner } from '@/utils/ai'
 import { allLessons } from '@/data/curriculum'
 import { goals, interests, levelLabel } from '@/data/options'
 
@@ -34,6 +34,30 @@ const Wave = ({ active }: { active: boolean }) => (
     ))}
   </div>
 )
+
+/** Topics the learner actually mentioned, so Lino can stay on the same thread. */
+const TOPIC_HINTS: [RegExp, string][] = [
+  [/سفر|پرواز|هتل|فرودگاه|گردش|travel|airport|flight|hotel|trip/i, 'سفر'],
+  [/غذا|رستوران|آشپزی|خوراک|food|restaurant|cook|dinner/i, 'غذا و رستوران'],
+  [/کار|شغل|مصاحبه|دفتر|همکار|job|work|interview|office/i, 'کار و مصاحبه'],
+  [/دانشگاه|درس|تحصیل|امتحان|university|study|exam/i, 'تحصیل'],
+  [/بازی|گیم|game|gaming/i, 'بازی'],
+  [/فیلم|سریال|موسیقی|music|movie|film|series/i, 'فیلم و موسیقی'],
+  [/ورزش|سلامتی|ورزشگاه|health|sport|gym/i, 'سلامت و ورزش'],
+  [/خانواده|دوست|دوستی|family|friend/i, 'خانواده و دوستان'],
+  [/گرامر|دستور زبان|جمله|تلفظ|grammar|pronunciation|sentence/i, 'گرامر و تلفظ'],
+]
+
+function topicsFromChat(msgs: Msg[]): string[] {
+  const found: string[] = []
+  for (const m of msgs.slice(-14)) {
+    if (m.role !== 'me') continue
+    for (const [re, label] of TOPIC_HINTS) {
+      if (re.test(m.fa) && !found.includes(label.trim())) found.push(label.trim())
+    }
+  }
+  return found.slice(-5)
+}
 
 export function VoiceAssistant() {
   const close = useUi((s) => s.closeAssistant)
@@ -102,8 +126,14 @@ export function VoiceAssistant() {
       weakGrammar: weak,
       podcastsDone: Object.values(progress.podcasts).filter((p) => p.completed).length,
       booksRead: Object.values(progress.books).filter((b) => (b.percent ?? 0) >= 100).length,
+      recentTopics: topicsFromChat(messages),
     }
   }
+
+  const quickPrompts = useMemo(() => {
+    const goal = goals.find((g) => g.id === profile?.goal)?.label ?? 'زندگی روزمره'
+    return [`درباره ${goal} حرف بزنیم`, 'جمله انگلیسیمو اصلاح کن', 'یه کلمه یادم بده']
+  }, [profile?.goal])
 
   const speakReply = (r: Pick<Msg, 'fa' | 'speak' | 'speakLang'>) => {
     if (!voiceOn) return
@@ -157,13 +187,14 @@ export function VoiceAssistant() {
     aiAbort.current = ctrl
     const history: AiChatMessage[] = messages
       .filter((m) => (m.role === 'me' || m.role === 'lino') && m.fa)
-      .slice(-8)
+      .slice(-20)
       .map((m) => ({ role: m.role === 'me' ? 'user' : 'assistant', content: m.fa }))
     askLino(history, buildLearner(), { signal: ctrl.signal, model: AI_MODELS.includes(settings.aiModel as typeof AI_MODELS[number]) ? settings.aiModel : undefined })
       .then((answer) => {
         if (ctrl.signal.aborted) return
         setTyping(false)
-        pushLino({ fa: answer })
+        const reply = parseAiReply(answer)
+        pushLino({ fa: reply.fa || answer, en: reply.en, speak: reply.en, speakLang: reply.en ? 'en' : undefined })
       })
       .catch(() => {
         if (ctrl.signal.aborted) return
@@ -337,7 +368,7 @@ export function VoiceAssistant() {
       <div className="safe-bottom relative z-10 border-t border-white/10 bg-[#0B0820]/70 px-4 pb-3 pt-3 backdrop-blur-2xl">
         {messages.length <= 1 && !typing && !input && (
           <div className="no-scrollbar -mx-1 mb-2 flex gap-2 overflow-x-auto px-1 pb-0.5">
-            {['یه جمله انگلیسی یادم بده', 'درباره سفر حرف بزنیم', 'چطور تمرین کنم؟'].map((q) => (
+            {quickPrompts.map((q) => (
               <button key={q} onClick={() => { setInput(q); inputRef.current?.focus() }}
                 className="min-h-8 shrink-0 rounded-full border border-brand/25 bg-brand/15 px-3 text-[11px] font-bold text-[#CFC0FF] transition hover:bg-brand/25">{q}</button>
             ))}

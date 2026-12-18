@@ -266,4 +266,41 @@ export const books: Book[] = [
     ],
     xp: 50,
   },
+  {
+    id: 'last-bus-home', level: 'b1', title: 'The Last Bus Home', titleFa: 'آخرین اتوبوس به خانه', author: 'LingoUp Originals', genre: 'داستان شهری', cover: 'mint', emoji: '🚌', minutes: 10,
+    description: 'یک شب بارانی، یک اتوبوس دیرهنگام و یک راننده که به مسافرش یادآوری میکند خانه فقط یک آدرس نیست.',
+    chapters: [
+      {
+        title: 'Waiting in the Rain', titleFa: 'انتظار در باران',
+        paragraphs: [
+          { en: 'The bus stop was empty when Sara arrived. Rain ran down the glass shelter, and the last bus was already twelve minutes late.', fa: 'وقتی سارا رسید، ایستگاه اتوبوس خالی بود. باران روی شیشه سرپناه جاری بود و آخرین اتوبوس دوازده دقیقه تأخیر داشت.' },
+          { en: 'She checked her phone again. No messages. Her apartment was far away, and she did not want to call anyone so late at night.', fa: 'دوباره گوشیش را چک کرد. پیامی نبود. آپارتمانش دور بود و نمیخواست این موقع شب به کسی زنگ بزند.' },
+          { en: 'An old man stepped under the shelter. He held a small plastic bag and smiled as if the rain were an old friend.', fa: 'مرد پیرتری وارد سرپناه شد. یک کیسه پلاستیکی کوچک دستش بود و لبخند میزد، انگار باران دوست قدیمیش است.' },
+        ],
+      },
+      {
+        title: 'A Conversation on the Bus', titleFa: 'گفتگو در اتوبوس',
+        paragraphs: [
+          { en: 'When the bus finally came, Sara sat near the window. The driver waited while she counted her coins.', fa: 'وقتی بالاخره اتوبوس رسید، سارا کنار پنجره نشست. راننده صبر کرد تا سکههایش را بشمارد.' },
+          { en: '«Long day?» he asked. She nodded. «I work at the hospital,» she said, «and tonight was difficult.»', fa: 'پرسید: «روز طولانی بود؟» سر تکان داد. گفت: «در بیمارستان کار میکنم و امشب سخت بود.»' },
+          { en: 'The driver did not ask more questions. He only said, «Then let the bus carry you home. You do not have to carry everything yourself.»', fa: 'راننده سؤال دیگری نپرسید. فقط گفت: «پس بذار اتوبوس تو رو به خانه برسونه. لازم نیست همهچیز رو خودت حمل کنی.»' },
+        ],
+      },
+      {
+        title: 'Home Is a Light', titleFa: 'خانه یک چراغ است',
+        paragraphs: [
+          { en: 'The city passed slowly outside: closed shops, wet streets, a bakery opening for the morning bread.', fa: 'شهر بیرون بهآرامی میگذشت: مغازههای بسته، خیابانهای خیس و نانوایی که برای نان صبح باز میشد.' },
+          { en: 'Sara looked at the small lights in the windows. She realised that home was not only her apartment. It was also the driver who waited, and the old man who shared the shelter.', fa: 'سارا به چراغهای کوچک پنجرهها نگاه کرد. فهمید خانه فقط آپارتمان او نیست. رانندهای هم هست که صبر میکند و پیرمردی که سرپناه را با او تقسیم کرد.' },
+          { en: 'When she finally stepped off the bus, the rain had stopped. She turned back, waved to the driver, and walked home with lighter steps.', fa: 'وقتی بالاخره از اتوبوس پیاده شد، باران بند آمده بود. برگشت، به راننده دست تکان داد و با گامهای سبکتری به خانه رفت.' },
+        ],
+      },
+    ],
+    vocab: [{ en: 'shelter', fa: 'سرپناه' }, { en: 'late', fa: 'دیر، تأخیر داشتن' }, { en: 'coins', fa: 'سکهها' }, { en: 'carry', fa: 'حمل کردن' }, { en: 'realise', fa: 'متوجه شدن' }],
+    questions: [
+      { q: 'Why was Sara worried at the bus stop?', options: ['The bus was late and she did not want to call anyone', 'She had lost her phone', 'The shelter was closed'], answer: 0, explain: 'The last bus was twelve minutes late and she did not want to call anyone so late.' },
+      { q: 'What did the driver say to her?', options: ['To take a taxi', 'To let the bus carry her home', 'To work at the bakery'], answer: 1, explain: 'He said: Let the bus carry you home.' },
+      { q: 'What does Sara learn at the end?', options: ['Home is only an address', 'Home also includes small acts of kindness', 'Rain never stops in the city'], answer: 1, explain: 'She realises home is also the driver who waited and the man who shared the shelter.' },
+    ],
+    xp: 32,
+  },
 ]

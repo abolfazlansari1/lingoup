@@ -67,6 +67,7 @@ export function ProgressBar({ value, max = 100, tone = 'brand', className, showG
         transition={{ type: 'spring', stiffness: 120, damping: 20 }}
       >
         <span className="absolute inset-x-1 top-[2px] h-[3px] rounded-full bg-white/35" />
+        {showGlow && <span className="shine absolute inset-0 animate-shimmer rounded-full opacity-70" />}
       </motion.div>
     </div>
   )

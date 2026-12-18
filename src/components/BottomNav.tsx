@@ -25,7 +25,7 @@ export function BottomNav({ tab, onChange }: { tab: TabId; onChange: (t: TabId) 
               className="group relative flex min-h-[54px] flex-1 flex-col items-center justify-end gap-0.5">
               <span className={cn('grid place-items-center transition-all duration-200',
                 center ? 'mb-0.5 size-12 -translate-y-2 rounded-[1.1rem] bg-gradient-to-br from-brand to-electric text-white shadow-[0_8px_18px_-6px_rgba(109,74,255,0.75)] ring-4 ring-surface' : 'size-9 rounded-2xl',
-                !center && active && 'bg-gradient-to-br from-brand to-[#8B6CFF] text-white shadow-[0_6px_14px_-6px_rgba(109,74,255,0.8)]',
+                !center && active && 'bg-gradient-to-br from-brand to-[#8B6CFF] text-white shadow-[0_6px_14px_-6px_rgba(109,74,255,0.8)] ring-4 ring-brand/10',
                 !center && !active && 'text-muted group-hover:text-ink')}>
                 <Icon size={center ? 22 : 20} strokeWidth={active || center ? 2.5 : 2} />
               </span>

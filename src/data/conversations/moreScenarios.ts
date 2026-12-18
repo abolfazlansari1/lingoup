@@ -97,4 +97,28 @@ export const moreScenarios: Scenario[] = [
       end: { npc: ['It is forty dollars, and it looks great on you!', 'چهل دلار است و خیلی به شما می‌آید!'] },
     },
   },
+  {
+    id: 'job-interview', level: 'b1', title: 'مصاحبه شغلی', maxScore: 6,
+    description: 'در اتاق مصاحبه هستی. مدیر میخواهد درباره تجربهات و نحوه کار با دیگران بداند. جوابهای طبیعی و حرفهای بده.',
+    vocab: [['experience', 'سابقه کاری'], ['deadline', 'مهلت نهایی'], ['team', 'تیم'], ['challenge', 'چالش']],
+    start: 'n1',
+    nodes: {
+      n1: { npc: ['Hello. Could you tell me a little about yourself?', 'سلام. میشود کمی درباره خودت بگویی؟'], choices: [
+        { en: 'Of course. I am a designer with two years of experience.', fa: 'حتماً. من طراح هستم و دو سال سابقه کار دارم.', next: 'n2', score: 2, feedback: 'عالی! کوتاه، واضح و حرفهای.' },
+        { en: 'I am a person.', fa: 'من یک انسان هستم.', next: 'n2', score: 0, feedback: 'منظور مصاحبهکننده شغل و سابقه تو بود.' },
+        { en: 'My name is Ali.', fa: 'اسم من علی است.', next: 'n2', score: 1, feedback: 'درست است، ولی اضافه کردن شغل و سابقه جواب را کاملتر میکند.' },
+      ] },
+      n2: { npc: ['How do you work with other people on a difficult project?', 'روی یک پروژه سخت چطور با دیگران کار میکنی؟'], choices: [
+        { en: 'I listen first, share ideas clearly, and help when someone needs support.', fa: 'اول گوش میدهم، ایدههایم را واضح مطرح میکنم و وقتی کسی نیاز به کمک دارد، کمک میکنم.', next: 'n3', score: 2, feedback: 'همکاری و حمایت از تیم را نشان دادی.' },
+        { en: 'I work alone because other people are slow.', fa: 'تنها کار میکنم چون بقیه کند هستند.', next: 'n3', score: 0, feedback: 'این لحن منفی است؛ کار تیمی مهارت مهمی است.' },
+        { en: 'I say yes to everything.', fa: 'با هر چیزی موافقت میکنم.', next: 'n3', score: 1, feedback: 'همکاری خوب است، اما بهتر است بگویی چطور نظراتت را مطرح میکنی.' },
+      ] },
+      n3: { npc: ['What do you do when a deadline is very close?', 'وقتی مهلت نهایی نزدیک است چه کار میکنی؟'], choices: [
+        { en: 'I make a short plan and tell the team what matters most.', fa: 'یک برنامه کوتاه مینویسم و به تیم میگویم چه چیزی مهمتر است.', next: 'end', score: 2, feedback: 'عالی! یعنی اولویتبندی و ارتباط واضح.' },
+        { en: 'I panic.', fa: 'وحشت میکنم.', next: 'end', score: 0, feedback: 'صادق بودن خوب است، ولی بهتر است راهحلی هم ارائه بدهی.' },
+        { en: 'I stay quiet and hope for the best.', fa: 'ساکت میمانم و امیدوارم بهترین شود.', next: 'end', score: 1, feedback: 'قابل فهم است، ولی مصاحبهکننده دنبال اقدام مشخص است.' },
+      ] },
+      end: { npc: ['Thank you. We will contact you next week.', 'ممنون. هفته آینده با تو ارتباط میگیریم.'] },
+    },
+  },
 ]

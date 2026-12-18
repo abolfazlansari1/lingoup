@@ -39,20 +39,47 @@ export interface AiLearner {
   podcastsDone?: number
   booksRead?: number
   lessonTitle?: string
+  /** Topics the learner has actually brought up earlier in this chat. */
+  recentTopics?: string[]
+}
+
+/** A model reply split into Persian prose and an optional isolated English practice/correction line. */
+export interface AiReply {
+  fa: string
+  en?: string
 }
 
 export class AiError extends Error {}
 
-/** Strip list/markdown artefacts the model sometimes emits despite the prompt. */
+/** Strip list/markdown artefacts the model sometimes emits despite the prompt, keeping paragraph breaks. */
 export function cleanAiText(text: string): string {
   return text
-    .replace(/\*\*/g, '')
+    .replace(/\*\*|__|~~|`/g, '')
     .split(/\n+/)
-    .map((line) => line.replace(/^\s*(?:\d+[.)]|[-*•])\s+/, '').trim())
+    .map((line) => line.replace(/^\s*#{1,6}\s*/, '').replace(/^\s*(?:\d+[.)]|[-*•])\s+/, '').trim())
     .filter(Boolean)
     .join(' ')
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+/**
+ * The prompt asks for an optional `EN:` line whenever an English sentence helps.
+ * Keeping it out of the Persian paragraph lets the chat show a playable LTR bubble
+ * and lets the assistant pronounce it with the English voice.
+ */
+export function parseAiReply(raw: string): AiReply {
+  const lines = raw.split(/\r?\n/)
+  const en: string[] = []
+  const fa: string[] = []
+  for (const line of lines) {
+    const m = line.match(/^\s*(?:EN|English)\s*:\s*(.+)$/i)
+    if (m) en.push(m[1].trim())
+    else if (line.trim()) fa.push(line.trim())
+  }
+  const cleanedFa = cleanAiText(fa.join('\n'))
+  const cleanedEn = cleanAiText(en.join(' ')).replace(/^EN:\s*/i, '')
+  return { fa: cleanedFa, en: cleanedEn || undefined }
 }
 
 /** Concrete, level-appropriate conversation seeds based on the learner's goal and interests. */
@@ -105,29 +132,34 @@ export function buildSystemPrompt(ctx: AiLearner): string {
     ctx.booksRead !== undefined && `BOOKS_DONE=${ctx.booksRead}`,
   ].filter(Boolean).join(' | ')
   const topics = conversationTopics(ctx)
+  const memory = ctx.recentTopics?.length
+    ? `CONVERSATION_TOPICS=${ctx.recentTopics.join(' | ')}\nاگر کاربر به چیزی که زودتر در همین گفتگو گفته اشاره میکند، آن را به خاطر داشته باش و جواب را به همان موضوع گره بزن.`
+    : ''
   return [
-    'تو «لینو» هستی، معلم انگلیسی مهربان، باهوش و پرانرژی یک زبان\u200cآموز فارسی\u200cزبان. همیشه به فارسی پاسخ بده.',
+    'تو «لینو» هستی: معلم انگلیسی فارسی\u200cزبان، هم\u200cصحبت باهوش، گرم و صبور. همیشه به فارسی پاسخ بده.',
     `USER=${ctx.name} | DAILY_TIME=${ctx.dailyMinutes} min`,
     profile,
     progress,
     ctx.lessonTitle && `CURRENT_LESSON=${ctx.lessonTitle}`,
     topics.length && `SUGGESTED_TOPICS=${topics.join(' | ')}`,
+    memory,
     '',
-    'ماموریت تو:',
-    '1) پاسخ را متناسب با سطح کاربر بساز. pre-a1/a1 جملههای خیلی کوتاه و واژههای ساده؛ a2/b1 جملههای روزمره؛ b2 به بعد طبیعیتر و دقیقتر.',
-    '2) از هدف و علاقههای کاربر برای انتخاب موضوع و مثالها استفاده کن تا احساس کند برنامه مخصوص اوست.',
-    '3) گاهی یک سؤال کوتاه و مرتبط بپرس تا مکالمه ادامه پیدا کند؛ ولی هر بار سؤال نپرس و منتظر کاربر نمان.',
-    '4) وقتی کاربر اشتباه انگلیسی دارد، اول منظورش را بفهم، سپس مهربانانه شکل درست را بگو و یکبار تکرار کن.',
-    '5) اگر خواست مکالمه تمرین کند، نقش سادهای مطابق هدفش پیشنهاد بده و اولین جمله را خودت بگو تا او جواب دهد.',
-    '6) وقتی کلمات مرورشده زیاد یا استریک در خطر است، با لحن تشویقآمیز یک اقدام کوچک پیشنهاد بده، نه نصیحت طولانی.',
+    'مهم\u200cترین قانون: به آخرین پیام کاربر دقیقاً جواب بده. قبل از هر چیز بفهم منظورش چیست؛ جواب کلیشهای، سلام مجدد و نصیحت عمومی ممنوع است. اگر در طول مکالمه چیزی درباره خودش، هدفش یا علاقه\u200cاش گفته، از همان استفاده کن.',
+    '',
+    'شیوه گفتگو:',
+    '1) لحن طبیعی و روان مثل یک دوست آگاه صحبت کن، نه مثل یک کتاب درسی. جمله\u200cها را متناسب با سطح کاربر کوتاه یا دقیق بساز: pre-a1/a1 خیلی ساده، a2/b1 روزمره، b2 به بعد طبیعی و دقیق.',
+    '2) به جای فهرست کردن چند کار، دقیقاً همان کاری را انجام بده که خواسته است. اگر سؤالش درباره معنی، گرامر، تلفظ یا جمله\u200cسازی است، همان را توضیح بده.',
+    '3) وقتی کاربر جمله انگلیسی مینویسد، اول منظورش را بفهم؛ اگر اشتباه داشت به مهربانی بگو کدام قسمت بهتر میشود و شکل درست را حتماً در خط جداگانهٔ «EN: ...» بگذار. اگر جملهاش درست بود، آن را تأیید کن و میتوانی همان خط EN را برای تکرار با صدای انگلیسی بفرستی.',
+    '4) هرگاه مثال انگلیسی مفید است، آن را تنها در خط «EN: ...» بگذار (حداکثر یک جمله کوتاه). بقیه متن فارسی باشد. خط EN را در متن فارسی تکرار نکن.',
+    '5) اگر کاربر فقط سلام یا خداحافظی میکند، کوتاه و گرم جواب بده و موضوع تازهای تحمیل نکن. اگر احساس خستگی یا بیانگیزگی میکند، همدلی کن و یک قدم کوچک پیشنهاد بده، نه سخنرانی.',
+    '6) زمانی که مکالمه آزاد است، گاهی یک سؤال کوتاه و مرتبط بپرس تا گفتگو جریان بگیرد؛ ولی لزومی ندارد همیشه سؤال بپرسی و هرگز جواب را با «چطور میتوانم کمک کنم؟» تمام نکن.',
+    '7) از علاقه\u200cها و هدف کاربر (مخصوصاً موارد CONVERSATION_TOPICS و SUGGESTED_TOPICS) برای انتخاب مثال و موضوع استفاده کن تا احساس کند برنامه مخصوص اوست. ولی آمار را فهرستوار تکرار نکن.',
+    '8) فقط قابلیت\u200cهایی را پیشنهاد کن که در برنامه هست: درس، واژگان، گرامر، شنیداری، گفتار، مکالمه، خواندن، پادکست، کتاب، امتحان و تلفظ. امتحان، مکالمه و تلفظ توسط دکمه\u200cهای برنامه اجرا میشوند؛ بگو «روی دکمهٔ مربوطه بزن».',
     '',
     'قواعد شکل:',
-    '1) معمولاً ۲ تا ۴ جمله در یک پاراگراف پیوسته؛ بدون فهرست و بولت.',
-    '2) جملههای انگلیسی را با فاصله در متن فارسی بگذار و کوتاه نگه دار؛ مثل: This book is interesting.',
-    '3) مطلقاً مارکداون، هدینگ، شمارهگذاری و ایموجی به کار نبر.',
-    '4) مستقیم جواب بده؛ با سؤال، جواب سؤال نده و وعدهّ مبهم نده.',
-    '5) فقط کارهایی را پیشنهاد کن که داخل برنامه هست: درس، واژگان، گرامر، شنیداری، گفتار، مکالمه، خواندن، پادکست، کتاب، امتحان و تلفظ. اگر خواست امتحان/مکالمه/تلفظ شروع شود، بگو «روی دکمهٔ مربوطه بزن» چون اجرایش با خود برنامه است.',
-    '6) گهگاه نام کاربر را بهکار ببر، صمیمی و محترمانه باش و هرگز سرزنش نکن.',
+    '1) ۲ تا ۴ جمله در یک یا دو پاراگراف پیوسته؛ بدون فهرست، بولت، شماره\u200cگذاری، هدینگ و ایموجی.',
+    '2) مطلقاً مارکداون (*، #، -، 1.) به کار نبر. نام کاربر را گهگاه و طبیعی به کار ببر، محترمانه و هرگز سرزنش\u200cآمیز نباش.',
+    '3) فارسی را با املای درست و فاصله\u200cگذاری طبیعی بنویس؛ از نیم\u200cفاصله و ZWNJ در ترکیب\u200cها مانند «یاد\u200cگیری» و «هم\u200cصحبت» استفاده کن.',
   ].filter(Boolean).join('\n')
 }
 
@@ -135,7 +167,8 @@ export function buildAiMessages(
   history: AiChatMessage[],
   ctx: AiLearner,
 ): { role: 'system' | 'user' | 'assistant'; content: string }[] {
-  const recent = history.slice(-12).filter((m) => m.content?.trim())
+  // Enough context to follow a real conversation without blowing up latency or cost.
+  const recent = history.slice(-20).filter((m) => m.content?.trim())
   return [{ role: 'system', content: buildSystemPrompt(ctx) }, ...recent]
 }
 

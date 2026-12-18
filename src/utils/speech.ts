@@ -103,7 +103,7 @@ function splitChunks(text: string): Chunk[] {
   return chunks
 }
 
-function webSpeakLang(text: string, lang: 'en' | 'fa', slow: boolean, voice: VoiceId, t: number, onEnd?: () => void) {
+function webSpeakLang(text: string, lang: 'en' | 'fa', slow: boolean, voice: VoiceId, t: number, onEnd?: () => void, persona = 0) {
   if (!speechSupported()) { onEnd?.(); return }
   const synth = window.speechSynthesis
   // If no Persian voice is installed, still ask for fa-IR: most browsers fall back to a
@@ -112,7 +112,10 @@ function webSpeakLang(text: string, lang: 'en' | 'fa', slow: boolean, voice: Voi
   if (!v && lang === 'fa') { onEnd?.(); return }
   const chunks = splitChunks(text)
   const base = (slow ? 0.74 : lang === 'fa' ? 0.98 : 1) * speechRate()
-  const pitch = voice === 'a' ? 1.04 : voice === 'b' ? 0.92 : 1
+  // Distinct but natural-sounding characters: slight pitch and tempo offsets, never cartoonish.
+  const personaPitch = [1, 0.88, 1.13, 0.96][persona % 4]
+  const personaRate = [1, 0.98, 1.03, 0.95][persona % 4]
+  const pitch = (voice === 'b' ? 0.92 : voice === 'a' ? 1.04 : 1) * personaPitch
   let i = 0
   const next = () => {
     if (t !== token) return
@@ -121,10 +124,13 @@ function webSpeakLang(text: string, lang: 'en' | 'fa', slow: boolean, voice: Voi
     const u = new SpeechSynthesisUtterance(chunk.text)
     u.lang = lang === 'fa' ? 'fa-IR' : 'en-US'
     if (v) u.voice = v
-    // Gentle deceleration at the end of a statement; a slight lift for questions.
     const question = /[؟?]$/.test(chunk.text)
-    u.rate = Math.max(0.6, Math.min(1.6, base * (question ? 0.97 : 1)))
-    u.pitch = pitch * (question ? 1.04 : 1)
+    const exclaim = /[!]$/.test(chunk.text)
+    const end = /[.!?؟…]$/.test(chunk.text)
+    // Human speech slows a touch on the final clause and lifts on questions.
+    const contour = question ? 0.96 : end ? 0.985 : 1.015
+    u.rate = Math.max(0.6, Math.min(1.6, base * personaRate * contour))
+    u.pitch = Math.max(0.5, Math.min(1.8, pitch * (question ? 1.06 : exclaim ? 1.03 : 1)))
     u.volume = 1
     u.onend = () => { if (t === token) setTimeout(next, chunk.pause) }
     u.onerror = () => { if (t === token) next() }
@@ -138,7 +144,9 @@ function playBundled(key: string, t: number, onEnd: (() => void) | undefined, fa
   if (!h) { h = new Howl({ src: [`${BASE}audio/${key}.mp3`], preload: true, html5: false }); howls.set(key, h) }
   const howl = h
   howl.off('end'); howl.off('loaderror'); howl.off('playerror')
-  howl.rate(speechRate())
+  // Tiny deterministic tempo variation keeps repeated studio clips from sounding machine-perfect.
+  const variation = 1 + ((key.length % 5) - 2) * 0.006
+  howl.rate(Math.max(0.7, Math.min(1.3, speechRate() * variation)))
   howl.once('end', () => { if (t === token) onEnd?.() })
   howl.once('loaderror', () => { howls.delete(key); if (t === token) fallback() })
   howl.once('playerror', () => { if (t === token) fallback() })
@@ -147,20 +155,21 @@ function playBundled(key: string, t: number, onEnd: (() => void) | undefined, fa
 }
 
 /** Speaks English `text`. Returns false only when no audio route exists at all. */
-export function speak(text: string, slow = false, onEnd?: () => void, voice: VoiceId = 'a'): boolean {
+export function speak(text: string, slow = false, onEnd?: () => void, voice: VoiceId = 'a', opts: { persona?: number } = {}): boolean {
   cancelSpeech()
   const t = token
+  const persona = opts.persona ?? 0
   const run = () => {
     if (t !== token) return
     const key = audioKey(text, slow, voice)
     const bundled = manifest?.has(key) ?? false
     const p = prefs()
     const webVoice = pickVoice('en', voice)
-    const web = () => { if (webVoice) webSpeakLang(text, 'en', slow, voice, t, onEnd); else onEnd?.() }
+    const web = () => { if (webVoice) webSpeakLang(text, 'en', slow, voice, t, onEnd, persona); else onEnd?.() }
     // Prefer the neural studio clip unless the user explicitly wants browser voices.
     const preferStudio = p.bundledAudio !== false
     if (bundled && (preferStudio || isOffline() || !webVoice)) playBundled(key, t, onEnd, web)
-    else if (webVoice) webSpeakLang(text, 'en', slow, voice, t, onEnd)
+    else if (webVoice) webSpeakLang(text, 'en', slow, voice, t, onEnd, persona)
     else if (bundled) playBundled(key, t, onEnd, () => onEnd?.())
     else onEnd?.()
   }
@@ -232,7 +241,8 @@ export function speakLines(lines: { who: string; en: string }[], slow: boolean, 
   const run = (i: number) => {
     if (i >= lines.length) { onDone(); return }
     onLine(i)
-    if (!speak(lines[i].en, slow, () => setTimeout(() => run(i + 1), 180), voiceOf(speakers, lines[i].who))) onDone()
+    const persona = speakers.indexOf(lines[i].who)
+    if (!speak(lines[i].en, slow, () => setTimeout(() => run(i + 1), 140), voiceOf(speakers, lines[i].who), { persona })) onDone()
   }
   run(0)
 }
@@ -241,7 +251,7 @@ export const voiceOf = (speakers: string[], who: string): VoiceId => (speakers.i
 /** Plays a single line from a multi-speaker list and calls onDone at the end. */
 export function speakLineOf(lines: { who: string; en: string }[], index: number, slow = false, onDone?: () => void) {
   const speakers = [...new Set(lines.map((l) => l.who))]
-  return speak(lines[index].en, slow, onDone, voiceOf(speakers, lines[index].who))
+  return speak(lines[index].en, slow, onDone, voiceOf(speakers, lines[index].who), { persona: speakers.indexOf(lines[index].who) })
 }
 
 interface Rec {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AI_ENDPOINT, AI_MODELS, AiError, askLino, buildAiMessages, buildSystemPrompt, cleanAiText, conversationTopics, type AiLearner } from '@/utils/ai'
+import { AI_ENDPOINT, AI_MODELS, AiError, askLino, buildAiMessages, buildSystemPrompt, cleanAiText, conversationTopics, parseAiReply, type AiLearner } from '@/utils/ai'
 import { defaultSettings } from '@/store/useApp'
 
 const learner: AiLearner = {
@@ -33,6 +33,26 @@ describe('Lino AI client', () => {
     expect(out[0].role).toBe('system')
     expect(out[1].content).toBe('msg0')
     expect(out.at(-1)?.content).toBe('msg11')
+  })
+
+  it('keeps a longer conversation so Lino can follow the thread', () => {
+    const history = Array.from({ length: 30 }, (_, i) => ({ role: (i % 2 ? 'user' : 'assistant') as 'user' | 'assistant', content: `msg${i}` }))
+    const out = buildAiMessages(history, learner)
+    expect(out).toHaveLength(21)
+    expect(out[1].content).toBe('msg10')
+    expect(out.at(-1)?.content).toBe('msg29')
+  })
+
+  it('uses topics the learner mentioned earlier in the chat', () => {
+    const sys = buildSystemPrompt({ ...learner, recentTopics: ['سفر', 'غذا و رستوران'] })
+    expect(sys).toContain('CONVERSATION_TOPICS=سفر | غذا و رستوران')
+    expect(sys).toContain('همین گفتگو')
+  })
+
+  it('separates an English practice line from the Persian explanation', () => {
+    const reply = parseAiReply('جملهات خیلی نزدیک بود. فقط مصرف فعل را عوض کن.\nEN: I have lived here for two years.')
+    expect(reply.fa).toBe('جملهات خیلی نزدیک بود. فقط مصرف فعل را عوض کن.')
+    expect(reply.en).toBe('I have lived here for two years.')
   })
 
   it('flattens numbered lists into plain Persian prose', () => {
