@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AI_ENDPOINT, AI_MODELS, AiError, askLino, buildAiMessages, buildSystemPrompt, cleanAiText, conversationTopics, parseAiReply, type AiLearner } from '@/utils/ai'
+import { AI_ENDPOINT, AI_MODELS, AiError, askLino, buildAiMessages, buildChatHistory, buildSystemPrompt, cleanAiText, conversationTopics, parseAiReply, type AiLearner } from '@/utils/ai'
 import { defaultSettings } from '@/store/useApp'
 
 const learner: AiLearner = {
@@ -33,6 +33,17 @@ describe('Lino AI client', () => {
     expect(out[0].role).toBe('system')
     expect(out[1].content).toBe('msg0')
     expect(out.at(-1)?.content).toBe('msg11')
+  })
+
+  it('always puts the just-sent message last in the AI history', () => {
+    const turns = [
+      { role: 'me' as const, fa: 'سلام' },
+      { role: 'lino' as const, fa: 'سلام! حالت چطور است؟' },
+    ]
+    const history = buildChatHistory(turns, 'معنی journey چیه؟')
+    expect(history).toHaveLength(3)
+    expect(history.at(-1)).toEqual({ role: 'user', content: 'معنی journey چیه؟' })
+    expect(history[1].role).toBe('assistant')
   })
 
   it('keeps a longer conversation so Lino can follow the thread', () => {

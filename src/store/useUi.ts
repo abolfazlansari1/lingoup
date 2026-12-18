@@ -3,7 +3,7 @@ import { create } from 'zustand'
 export type MainTab = 'home' | 'path' | 'explore' | 'vocab' | 'profile'
 export type ExploreView =
   | 'home' | 'grammar' | 'listening' | 'speaking' | 'conversations' | 'reading'
-  | 'podcasts' | 'books' | 'assistant' | 'achievements' | 'league'
+  | 'podcasts' | 'books' | 'discover' | 'assistant' | 'achievements' | 'league'
 
 interface Screen {
   tab: MainTab

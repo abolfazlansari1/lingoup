@@ -8,6 +8,7 @@ import { passages } from '../src/data/reading/passages'
 import { grammarTopics } from '../src/data/grammar/topics'
 import { podcastEpisodes } from '../src/data/podcasts/episodes'
 import { books } from '../src/data/books/library'
+import { discoverArticles } from '../src/data/discover/articles'
 import { assistantEnglishCorpus, assistantSpokenCorpus } from '../src/features/assistant/script'
 import { audioKey, type VoiceId } from '../src/utils/hash'
 
@@ -51,6 +52,9 @@ for (const ep of podcastEpisodes) {
 
 // Graded readers: each paragraph read aloud by the narrator voice.
 for (const b of books) for (const ch of b.chapters) for (const p of ch.paragraphs) add(p.en, false)
+
+// Real English articles: full bilingual texts read aloud by the narrator voice.
+for (const a of discoverArticles) add(a.text, false)
 
 // Lino, the voice assistant: English model sentences + Persian spoken lines.
 for (const t of assistantEnglishCorpus()) add(t, false, 'a')

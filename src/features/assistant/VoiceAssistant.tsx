@@ -13,7 +13,7 @@ import { useOnline } from '@/utils/useOnline'
 import { cancelSpeech, recognitionSupported, speak, speakFa, startRecognition } from '@/utils/speech'
 import type { AssistantAction, AssistantReply, AssistantState } from '@/types'
 import { initialAssistantState, openingReply, respond, type AssistantContext } from './engine'
-import { AI_MODELS, askLino, parseAiReply, type AiChatMessage, type AiLearner } from '@/utils/ai'
+import { AI_MODELS, askLino, buildChatHistory, parseAiReply, type AiLearner } from '@/utils/ai'
 import { allLessons } from '@/data/curriculum'
 import { goals, interests, levelLabel } from '@/data/options'
 
@@ -101,7 +101,7 @@ export function VoiceAssistant() {
     state: st,
   })
 
-  const buildLearner = (): AiLearner => {
+  const buildLearner = (chat: Msg[] = messages): AiLearner => {
     const goal = goals.find((g) => g.id === profile?.goal)
     const acc = progress.accuracy.total ? Math.round((progress.accuracy.correct / progress.accuracy.total) * 100) : undefined
     const weak = Object.entries(progress.grammar)
@@ -126,7 +126,7 @@ export function VoiceAssistant() {
       weakGrammar: weak,
       podcastsDone: Object.values(progress.podcasts).filter((p) => p.completed).length,
       booksRead: Object.values(progress.books).filter((b) => (b.percent ?? 0) >= 100).length,
-      recentTopics: topicsFromChat(messages),
+      recentTopics: topicsFromChat(chat),
     }
   }
 
@@ -185,11 +185,11 @@ export function VoiceAssistant() {
 
     const ctrl = new AbortController()
     aiAbort.current = ctrl
-    const history: AiChatMessage[] = messages
-      .filter((m) => (m.role === 'me' || m.role === 'lino') && m.fa)
-      .slice(-20)
-      .map((m) => ({ role: m.role === 'me' ? 'user' : 'assistant', content: m.fa }))
-    askLino(history, buildLearner(), { signal: ctrl.signal, model: AI_MODELS.includes(settings.aiModel as typeof AI_MODELS[number]) ? settings.aiModel : undefined })
+    // `messages` is the render-time snapshot, so the message just typed is NOT in it yet.
+    // Add it explicitly or Lino would keep answering the previous turn.
+    const history = buildChatHistory(messages, text)
+    const learner = buildLearner([...messages, { id: -1, role: 'me', fa: text }])
+    askLino(history, learner, { signal: ctrl.signal, model: AI_MODELS.includes(settings.aiModel as typeof AI_MODELS[number]) ? settings.aiModel : undefined })
       .then((answer) => {
         if (ctrl.signal.aborted) return
         setTyping(false)

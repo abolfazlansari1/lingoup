@@ -10,6 +10,8 @@ import { Conversations } from '@/features/conversations/Conversations'
 import { ReadingWriting } from '@/features/reading/ReadingWriting'
 import { Podcasts } from '@/features/podcasts/Podcasts'
 import { Books } from '@/features/books/Books'
+import { Discover } from '@/features/discover/Discover'
+import { discoverArticles } from '@/data/discover/articles'
 import { Achievements } from '@/features/gamification/Achievements'
 import { grammarTopics } from '@/data/grammar/topics'
 import { listeningItems } from '@/data/listening/items'
@@ -39,6 +41,7 @@ export function Practice() {
   if (view === 'reading') return <ReadingWriting onBack={back} />
   if (view === 'podcasts') return <Podcasts onBack={back} />
   if (view === 'books') return <Books onBack={back} />
+  if (view === 'discover') return <Discover onBack={back} />
   if (view === 'achievements') return <Achievements onBack={back} initialTab="achievements" />
   if (view === 'league') return <Achievements onBack={back} initialTab="league" />
 
@@ -123,6 +126,16 @@ export function Practice() {
             </div>
           </button>
         </div>
+        <button onClick={() => goExplore('discover')} className="block w-full text-start">
+          <Card className="flex items-center gap-3.5 border-electric/20 bg-gradient-to-l from-electric-soft to-surface p-4 transition hover:-translate-y-0.5 hover:shadow-lift">
+            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-electric to-brand text-xl text-white shadow-soft">🌍</span>
+            <div className="min-w-0 flex-1">
+              <p className="font-black">انگلیسی واقعی از اینترنت</p>
+              <p className="mt-0.5 text-[11px] leading-5 text-muted">{faNum(discoverArticles.length)} مطلب دو زبانه + لینک منابع آزاد، برای خواندن آفلاین</p>
+            </div>
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-surface2 text-muted"><Play size={13} /></span>
+          </Card>
+        </button>
       </section>
 
       {/* Skills */}

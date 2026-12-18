@@ -15,6 +15,18 @@ export interface AiChatMessage {
   content: string
 }
 
+/** Build the model history from the visible chat, always ending with the message just sent. */
+export function buildChatHistory(
+  turns: { role: 'me' | 'lino'; fa: string }[],
+  currentText?: string,
+): AiChatMessage[] {
+  const history: AiChatMessage[] = turns
+    .filter((m) => (m.role === 'me' || m.role === 'lino') && m.fa?.trim())
+    .map((m) => ({ role: m.role === 'me' ? 'user' : 'assistant', content: m.fa.trim() }))
+  if (currentText?.trim()) history.push({ role: 'user', content: currentText.trim() })
+  return history.slice(-20)
+}
+
 export interface AiLearner {
   name: string
   level: string

@@ -15,6 +15,7 @@ import { speakingSentences } from '@/data/speaking/sentences'
 import { guidedWriting, writingItems } from '@/data/writing/prompts'
 import { podcastEpisodes } from '@/data/podcasts/episodes'
 import { books } from '@/data/books/library'
+import { discoverArticles, freeResources } from '@/data/discover/articles'
 import { placementQuestions, recommendLevel } from '@/data/placement'
 import { assistantEnglishCorpus, assistantSpokenCorpus, convSteps, pronounceList } from '@/features/assistant/script'
 import { splitSentences } from '@/utils/text'
@@ -100,6 +101,19 @@ describe('content integrity', () => {
       }
     }
   })
+  it('Real English articles are bilingual, quizzed and link to free resources', () => {
+    expect(discoverArticles.length).toBeGreaterThanOrEqual(6)
+    expect(new Set(discoverArticles.map((a) => a.id)).size).toBe(discoverArticles.length)
+    for (const a of discoverArticles) {
+      expect(a.text.length).toBeGreaterThan(200)
+      expect(a.fa).toMatch(/[\u0600-\u06FF]/)
+      expect(a.vocab.length).toBeGreaterThanOrEqual(3)
+      expect(a.questions.length).toBeGreaterThanOrEqual(3)
+      for (const q of a.questions) { expect(q.answer).toBeLessThan(q.options.length); expect(new Set(q.options).size).toBe(q.options.length) }
+      expect(a.sourceUrl).toMatch(/^https:\/\//)
+    }
+    for (const r of freeResources) { expect(r.url).toMatch(/^https:\/\//); expect(r.titleFa).toBeTruthy() }
+  })
   it('placement test questions are valid and map to levels', () => {
     for (const q of placementQuestions) { expect(q.options.length).toBe(4); expect(q.answer).toBeGreaterThanOrEqual(0); expect(q.answer).toBeLessThan(4) }
     expect(recommendLevel(0)).toBe('pre-a1'); expect(recommendLevel(12)).toBe('c2')
@@ -171,5 +185,6 @@ describe('offline audio coverage', () => {
     for (const t of assistantEnglishCorpus()) expect(has(t, false, 'a'), `en: ${t}`).toBe(true)
     for (const c of convSteps) { expect(has(c.q, false, 'a'), c.q).toBe(true); expect(has(c.good, false, 'a'), c.good).toBe(true) }
     for (const t of pronounceList) expect(has(t, false, 'a'), t).toBe(true)
+    for (const a of discoverArticles) expect(has(a.text, false), a.title).toBe(true)
   })
 })
