@@ -1,4 +1,5 @@
 import type { CefrLevel, VocabCategory, VocabWord } from '@/types'
+import { moreRows } from './moreWords'
 
 export const categoryLabels: Record<VocabCategory, string> = {
   daily: 'زندگی روزمره', food: 'غذا', travel: 'سفر', tech: 'فناوری', business: 'کسب‌وکار', education: 'تحصیل',
@@ -153,6 +154,11 @@ const rows: Record<VocabCategory, Row[]> = {
     ['commute', '/kəˈmjuːt/', 'فعل', 'رفت‌وآمد روزانه', 'b1', 'I commute to work by metro.', 'من با مترو به سر کار می‌روم.', ['travel'], []],
     ['congestion', '/kənˈdʒestʃən/', 'اسم', 'ازدحام', 'b2', 'Congestion is worse during rush hour.', 'ازدحام در ساعت شلوغی بدتر است.', ['crowding'], []],
   ],
+}
+
+for (const category of Object.keys(moreRows) as VocabCategory[]) {
+  const extra = moreRows[category]
+  if (extra) rows[category] = [...rows[category], ...extra]
 }
 
 export const vocabWords: VocabWord[] = (Object.keys(rows) as VocabCategory[]).flatMap((category) =>

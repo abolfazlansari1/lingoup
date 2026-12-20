@@ -1,14 +1,17 @@
 /**
- * Daily study reminder — no account, no push server.
- * On Android we use Capacitor local notifications (works with the app closed).
- * On the web we use the browser Notification API; when permission is unavailable
- * we still show an in-app reminder through a callback.
+ * Daily study reminder + streak-save reminder.
+ * On Android these are real local notifications (they work with the app closed).
+ * On the web we use the browser Notification API, with an in-app toast fallback.
  */
 import { Capacitor } from '@capacitor/core'
 import { LocalNotifications } from '@capacitor/local-notifications'
 
 const KEY = 'lingoup.reminder'
+const STREAK_KEY = 'lingoup.streakReminder'
 const ID = 4210
+const STREAK_ID = 4211
+/** The streak is lost at midnight, so warn four hours earlier. */
+export const STREAK_SAVE_HOUR = 20
 
 export type ReminderPermission = 'unsupported' | 'default' | 'granted' | 'denied'
 
@@ -19,6 +22,13 @@ export interface ReminderInfo {
   goalLabel?: string
   dailyXp?: number
   targetXp?: number
+}
+
+export interface ReminderOptions {
+  goalDone?: () => boolean
+  studiedToday?: () => boolean
+  streak?: number
+  onInApp?: (text: string) => void
 }
 
 export function notificationPermission(): ReminderPermission {
@@ -39,6 +49,11 @@ export async function requestNotifications(): Promise<ReminderPermission> {
   try { return await Notification.requestPermission() as ReminderPermission } catch { return 'denied' }
 }
 
+const dayKey = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+}
+
 export function reminderBody(info?: ReminderInfo): string {
   const bits: string[] = []
   if (info?.dailyXp !== undefined && info.targetXp) bits.push(`امروز ${info.dailyXp} از ${info.targetXp} امتیاز داری`)
@@ -49,11 +64,23 @@ export function reminderBody(info?: ReminderInfo): string {
   return `${info?.name ? `${info.name}، ` : ''}وقت آن است به یادگیری انگلیسی برگردی. ${tail}`
 }
 
+/** Four-hours-to-midnight message, tied to the learner's real numbers. */
+export function streakBody(info?: ReminderInfo): string {
+  const streak = info?.streak ?? 0
+  const xp = info?.dailyXp ?? 0
+  const target = info?.targetXp ?? 40
+  const need = Math.max(0, target - xp)
+  const tail = need > 0
+    ? `امروز ${xp} از ${target} امتیاز داری؛ ${need} امتیاز دیگر یا یک درس کوتاه کافی است.`
+    : 'هدف امروزت کامل است؛ فقط وارد برنامه شو تا استریکت بماند.'
+  return `${info?.name ? `${info.name}، ` : ''}فقط ۴ ساعت تا پایان امروز باقی مانده و استریک ${streak} روزهات در خطر است. ${tail}`
+}
+
 async function notify(title: string, text: string) {
   if (Capacitor.isNativePlatform()) {
     try {
       await LocalNotifications.schedule({
-        notifications: [{ id: ID, title, body: text, schedule: { at: new Date(Date.now() + 1500) } }],
+        notifications: [{ id: ID, title, body: text, schedule: { at: new Date(Date.now() + 1200) } }],
       })
       return
     } catch { /* fall through */ }
@@ -62,43 +89,75 @@ async function notify(title: string, text: string) {
   try { new Notification(title, { body: text, tag: 'lingoup-daily', silent: true }) } catch { /* WebView may block it */ }
 }
 
-/** At most one reminder per day, after the chosen hour, only while the goal is open. */
+function wasSent(key: string): boolean {
+  try { return localStorage.getItem(key) === dayKey() } catch { return false }
+}
+function markSent(key: string) {
+  try { localStorage.setItem(key, dayKey()) } catch { /* private mode */ }
+}
+
+/** At most one daily reminder per day, after the chosen hour, only while the goal is open. */
 export function maybeRemind(hour: number, goalDone: () => boolean, info?: ReminderInfo, onInApp?: (text: string) => void) {
-  const now = new Date()
-  const day = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
-  if (now.getHours() < hour || goalDone()) return
-  let last = ''
-  try { last = localStorage.getItem(KEY) ?? '' } catch { /* private mode */ }
-  if (last === day) return
+  if (new Date().getHours() < hour || goalDone() || wasSent(KEY)) return
   const text = reminderBody(info)
   void notify('لینگوآپ · یادآوری امروز', text)
   onInApp?.(text)
-  try { localStorage.setItem(KEY, day) } catch { /* private mode */ }
+  markSent(KEY)
 }
 
-function nextHour(hour: number): Date {
+/** Four hours before the streak breaks, if the learner has not studied today. */
+export function maybeStreakRemind(streak: number, studiedToday: () => boolean, info?: ReminderInfo, onInApp?: (text: string) => void) {
+  if (streak <= 0 || new Date().getHours() < STREAK_SAVE_HOUR || studiedToday() || wasSent(STREAK_KEY)) return
+  const text = streakBody({ ...info, streak })
+  void notify('لینگوآپ · استریکت در خطر است', text)
+  onInApp?.(text)
+  markSent(STREAK_KEY)
+}
+
+function nextAt(hour: number): Date {
   const at = new Date()
   at.setHours(hour, 0, 0, 0)
   if (at <= new Date()) at.setDate(at.getDate() + 1)
   return at
 }
 
-/** Schedule a real local notification every day at the chosen hour (native) or while the tab is open (web). */
-export function scheduleReminder(hour: number, info?: ReminderInfo): () => void {
+/**
+ * Schedule both reminders. Native uses real repeating local notifications;
+ * the web keeps a one-minute check while the page is open.
+ */
+export function scheduleReminder(hour: number, info?: ReminderInfo, opts: ReminderOptions = {}): () => void {
+  const studied = () => opts.studiedToday?.() ?? false
   if (!Capacitor.isNativePlatform()) {
-    const timer = window.setTimeout(() => {
-      void notify('لینگوآپ · یادآوری امروز', reminderBody(info))
-    }, nextHour(hour).getTime() - Date.now())
-    return () => window.clearTimeout(timer)
+    const timer = window.setInterval(() => {
+      maybeRemind(hour, opts.goalDone ?? (() => false), info, opts.onInApp)
+      maybeStreakRemind(opts.streak ?? info?.streak ?? 0, studied, info, opts.onInApp)
+    }, 60_000)
+    return () => window.clearInterval(timer)
   }
-  void LocalNotifications.cancel({ notifications: [{ id: ID }] }).catch(() => undefined)
-  void LocalNotifications.schedule({
-    notifications: [{ id: ID, title: 'لینگوآپ · یادآوری امروز', body: reminderBody(info), schedule: { at: nextHour(hour), repeats: true } }],
-  }).catch(() => undefined)
-  return () => { void LocalNotifications.cancel({ notifications: [{ id: ID }] }).catch(() => undefined) }
+
+  void LocalNotifications.cancel({ notifications: [{ id: ID }, { id: STREAK_ID }] }).catch(() => undefined)
+  const daily = opts.goalDone?.() ? null : {
+    id: ID, title: 'لینگوآپ · یادآوری امروز', body: reminderBody(info),
+    schedule: { at: nextAt(hour), repeats: true, every: 'day' as const },
+  }
+  const streakOn = (opts.streak ?? info?.streak ?? 0) > 0 && !studied()
+  const streak = streakOn ? {
+    id: STREAK_ID, title: 'لینگوآپ · استریکت در خطر است', body: streakBody({ ...info, streak: opts.streak ?? info?.streak }),
+    schedule: { at: nextAt(STREAK_SAVE_HOUR), repeats: true, every: 'day' as const },
+  } : null
+  const active: Parameters<typeof LocalNotifications.schedule>[0]['notifications'] = []
+  if (daily) active.push(daily)
+  if (streak) active.push(streak)
+  if (active.length) void LocalNotifications.schedule({ notifications: active }).catch(() => undefined)
+  return () => { void LocalNotifications.cancel({ notifications: [{ id: ID }, { id: STREAK_ID }] }).catch(() => undefined) }
 }
 
 /** Immediate sample notification from the settings screen. */
 export async function testReminder(info?: ReminderInfo): Promise<void> {
   await notify('لینگوآپ · تست اعلان', reminderBody(info))
+}
+
+/** Immediate sample of the four-hours-left streak warning. */
+export async function testStreakReminder(info?: ReminderInfo): Promise<void> {
+  await notify('لینگوآپ · استریکت در خطر است', streakBody({ ...info, streak: info?.streak || 7 }))
 }

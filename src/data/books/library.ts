@@ -1,4 +1,5 @@
 import type { Book } from '@/types'
+import { moreBooks } from './moreBooks'
 
 /** Original graded readers for every CEFR level. Each book has chapters with Persian translations. */
 export const books: Book[] = [
@@ -303,4 +304,5 @@ export const books: Book[] = [
     ],
     xp: 32,
   },
+  ...moreBooks,
 ]

@@ -8,7 +8,7 @@ import { cn, faNum, haptic } from '@/utils/format'
 import { playSfx } from '@/utils/sfx'
 import type { Exercise, Lesson } from '@/types'
 import { correctText, evaluate, generateExercises, type Answer } from './generate'
-import { BuildSentence, FillBlank, MatchPairs, MultipleChoice, TrueFalse } from './Exercises'
+import { BuildSentence, FillBlank, MatchPairs, MultipleChoice, SpeakPractice, TrueFalse, TypePractice } from './Exercises'
 
 type Phase = 'answering' | 'correct' | 'wrong'
 
@@ -34,7 +34,9 @@ export function LessonPlayer({ lesson, onExit }: { lesson: Lesson; onExit: () =>
   const total = initial.length
   const canCheck = !!ex && phase === 'answering' && (
     ex.type === 'build' ? Array.isArray(answer) && answer.length > 0
-    : ex.type === 'match' ? typeof answer === 'object' && answer !== null && !Array.isArray(answer) && answer.done
+    : ex.type === 'match' ? typeof answer === 'object' && answer !== null && !Array.isArray(answer) && 'done' in answer && answer.done
+    : ex.type === 'speak' ? typeof answer === 'object' && answer !== null && 'pct' in answer
+    : ex.type === 'type' ? typeof answer === 'string' && answer.trim().length > 0
     : answer !== null
   )
 
@@ -115,6 +117,8 @@ export function LessonPlayer({ lesson, onExit }: { lesson: Lesson; onExit: () =>
             {ex.type === 'fill' && <FillBlank ex={ex} answer={answer} setAnswer={setAnswer} locked={locked} />}
             {ex.type === 'build' && <BuildSentence ex={ex} answer={answer} setAnswer={setAnswer} locked={locked} />}
             {ex.type === 'match' && <MatchPairs ex={ex} answer={answer} setAnswer={setAnswer} locked={locked} />}
+            {ex.type === 'speak' && <SpeakPractice ex={ex} answer={answer} setAnswer={setAnswer} locked={locked} />}
+            {ex.type === 'type' && <TypePractice ex={ex} answer={answer} setAnswer={setAnswer} locked={locked} />}
           </motion.div>
         </AnimatePresence>
       </div>

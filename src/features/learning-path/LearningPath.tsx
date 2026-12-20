@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, Crown, Heart, Lock, Play, Star } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Crown, Heart, Lock, Play, Star } from 'lucide-react'
 import { Badge, Button, Card, Modal, ProgressBar, SectionHeader } from '@/components/ui'
 import { Mascot } from '@/components/Mascot'
 import { Mixed } from '@/components/Mixed'
@@ -53,8 +53,12 @@ export function LearningPath({ onStart }: { onStart: (l: Lesson) => void }) {
   }
 
   const levelUnits = unitsByLevel(level)
+  const levelLessons = levelUnits.flatMap((u) => u.lessons)
+  const levelDone = levelLessons.filter((l) => progress.completed[l.id]).length
+  const levelIdx = levelOrder.indexOf(level)
   const totalDone = allLessons.filter((l) => progress.completed[l.id]).length
   const color = levelColor(level)
+  const goLevel = (delta: number) => setLevel(levelOrder[Math.min(levelOrder.length - 1, Math.max(0, levelIdx + delta))])
 
   return (
     <div className="pb-8">
@@ -68,7 +72,21 @@ export function LearningPath({ onStart }: { onStart: (l: Lesson) => void }) {
             <Heart size={16} className="fill-coral text-coral" />{faNum(progress.hearts)}
           </span>
         </div>
-        <div className="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-0.5">
+        <div className="mt-3 flex items-center gap-2 rounded-2xl border border-line/70 bg-surface/60 p-1.5">
+          <button aria-label="سطح قبل" disabled={levelIdx === 0} onClick={() => goLevel(-1)}
+            className="press grid size-10 shrink-0 place-items-center rounded-xl border-2 border-line bg-surface disabled:opacity-35">
+            <ChevronRight size={20} />
+          </button>
+          <div className="min-w-0 flex-1 text-center">
+            <p className="truncate text-sm font-black">{levelLabel(level)}</p>
+            <p className="num text-[11px] font-bold text-muted">واحد {faNum(levelIdx + 1)}/{faNum(levelOrder.length)} · {faNum(levelDone)}/{faNum(levelLessons.length)} درس</p>
+          </div>
+          <button aria-label="سطح بعد" disabled={levelIdx === levelOrder.length - 1} onClick={() => goLevel(1)}
+            className="press grid size-10 shrink-0 place-items-center rounded-xl border-2 border-line bg-surface disabled:opacity-35">
+            <ChevronLeft size={20} />
+          </button>
+        </div>
+        <div className="no-scrollbar -mx-5 mt-2.5 flex gap-2 overflow-x-auto px-5 pb-0.5">
           {levelOrder.map((lv) => {
             const lessons = unitsByLevel(lv).flatMap((u) => u.lessons)
             const done = lessons.filter((l) => progress.completed[l.id]).length
@@ -148,6 +166,17 @@ export function LearningPath({ onStart }: { onStart: (l: Lesson) => void }) {
           {current === null && (
             <p className="px-2 pt-4 text-center text-sm font-extrabold text-win-dark dark:text-[#6BE8A8]">همه درس‌های موجود را تمام کرده‌ای! 🎉</p>
           )}
+
+          <div className="mx-2 mt-6 rounded-[1.6rem] border border-line/70 bg-surface/60 p-4 text-center">
+            <p className="text-xs font-bold text-muted">{levelIdx === levelOrder.length - 1 ? 'بالاترین سطح مسیر' : 'اقدام بعدی'}</p>
+            <p className="my-1 text-sm font-black">
+              {levelIdx === levelOrder.length - 1 ? 'همه سطحها را دیدی — حالا تمرین و مرور کن' : `سطح بعدی: ${levelLabel(levelOrder[levelIdx + 1])}`}
+            </p>
+            <div className="flex gap-2">
+              <Button full size="sm" variant="ghost" disabled={levelIdx === 0} onClick={() => goLevel(-1)}>سطح قبل</Button>
+              <Button full size="sm" disabled={levelIdx === levelOrder.length - 1} onClick={() => goLevel(1)}>سطح بعد</Button>
+            </div>
+          </div>
         </div>
 
         <aside className="d-only space-y-4 pt-5">

@@ -18,11 +18,13 @@ stale = os.path.join(root, 'audio-stale')
 os.makedirs(out, exist_ok=True)
 
 VOICES = {
-    'a': 'en-US-AriaNeural',    # warm female English voice
-    'b': 'en-US-GuyNeural',     # male English voice for dialogues / second host
+    'a': 'en-US-JennyNeural',   # conversational female voice — much less synthetic than the older Aria
+    'b': 'en-US-AndrewNeural',  # warm male voice for dialogues / second host
     'fa': 'fa-IR-DilaraNeural', # natural Persian voice for Lino
 }
 SLOW_RATE = {'a': '-28%', 'b': '-28%', 'fa': '-8%'}
+# A small pitch offset gives each persona a stable character without sounding cartoonish.
+PITCH = {'a': '+2Hz', 'b': '-3Hz', 'fa': '+0Hz'}
 CONCURRENCY = 8
 
 sem = asyncio.Semaphore(CONCURRENCY)
@@ -42,7 +44,7 @@ async def render(it):
         last_err = 'unknown error'
         for attempt in range(6):
             try:
-                await Communicate(it['text'], voice, rate=rate).save(path)
+                await Communicate(it['text'], voice, rate=rate, pitch=PITCH[it['voice']]).save(path)
                 if os.path.getsize(path) < 512:
                     raise RuntimeError('empty clip')
                 done += 1

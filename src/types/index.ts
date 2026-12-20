@@ -109,6 +109,8 @@ export type Exercise =
   | { id: string; type: 'fill'; before: string; after: string; options: string[]; answer: number; fa: string; explain: string }
   | { id: string; type: 'build'; fa: string; words: string[]; answer: string[]; explain: string }
   | { id: string; type: 'match'; pairs: [string, string][]; explain: string }
+  | { id: string; type: 'speak'; en: string; fa: string; explain: string }
+  | { id: string; type: 'type'; fa: string; answer: string; explain: string }
 
 export type VocabCategory = 'daily' | 'food' | 'travel' | 'tech' | 'business' | 'education' | 'health' | 'shopping' | 'relationships' | 'entertainment' | 'gaming' | 'programming' | 'internet' | 'emotions' | 'nature' | 'transport'
 export interface VocabWord {

@@ -7,7 +7,7 @@ import { Badge, Button, Card, IconBubble, Modal, ProgressBar, RingProgress, Sect
 import { avatarColors, avatarEmojis, dailyOptions, dailyXpTarget, goals, levelLabel, levels } from '@/data/options'
 import { Mixed } from '@/components/Mixed'
 import { startAmbient, stopAmbient } from '@/utils/ambient'
-import { notificationPermission, requestNotifications, testReminder } from '@/utils/notifications'
+import { notificationPermission, requestNotifications, testReminder, testStreakReminder } from '@/utils/notifications'
 import { achievementStats, leagueFor } from '@/data/gamification'
 import { allLessons } from '@/data/curriculum'
 import { grammarTopics } from '@/data/grammar/topics'
@@ -242,7 +242,7 @@ export function ProfileScreen() {
             <SettingRow icon={<Smartphone size={17} />} title="لرزش" desc="بازخورد لمسی در دستگاه‌های پشتیبان">
               <Toggle label="لرزش" checked={settings.haptics} onChange={(haptics) => updateSettings({ haptics })} />
             </SettingRow>
-            <SettingRow icon={<Bell size={17} />} title="اعلان یادآوری" desc={notificationPermission() === 'denied' ? 'اعلان سیستم مسدود است؛ یادآوری داخل برنامه نمایش داده میشود' : 'هر روز ساعت انتخابی، اگر هدف امروزت کامل نشده باشد یادت میاندازد'}>
+            <SettingRow icon={<Bell size={17} />} title="اعلان یادآوری" desc={notificationPermission() === 'denied' ? 'اعلان سیستم مسدود است؛ یادآوری داخل برنامه نمایش داده میشود' : 'یادآوری روزانه + ۴ ساعت قبل از بسته شدن استریک، اگر امروز تمرین نکرده باشی'}>
               <Toggle label="اعلان" checked={settings.notifications} onChange={(notifications) => {
                 // The switch is user-controlled: never silently revert it when a browser/WebView denies permission.
                 updateSettings({ notifications })
@@ -257,10 +257,16 @@ export function ProfileScreen() {
               <Select<number> label="ساعت یادآوری" value={settings.reminderHour}
                 options={[17, 18, 19, 20, 21, 22].map((h) => ({ value: h, label: `ساعت ${faNum(h)}` }))}
                 onChange={(reminderHour) => updateSettings({ reminderHour })} />
-              <Button size="sm" variant="soft" icon={<Bell size={15} />} onClick={async () => {
-                await testReminder({ name: profile?.name, goalLabel: goals.find((g) => g.id === profile?.goal)?.label })
-                toast('اعلان تستی ارسال شد.', 'success')
-              }}>ارسال اعلان تستی</Button>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="soft" icon={<Bell size={15} />} onClick={async () => {
+                  await testReminder({ name: profile?.name, goalLabel: goals.find((g) => g.id === profile?.goal)?.label, streak: progress.streak, dailyXp: progress.dailyXp[todayKey()] ?? 0, targetXp: dailyXpTarget[profile?.dailyMinutes ?? 10] })
+                  toast('اعلان تستی ارسال شد.', 'success')
+                }}>ارسال اعلان تستی</Button>
+                <Button size="sm" variant="ghost" icon={<Bell size={15} />} onClick={async () => {
+                  await testStreakReminder({ name: profile?.name, streak: progress.streak, dailyXp: progress.dailyXp[todayKey()] ?? 0, targetXp: dailyXpTarget[profile?.dailyMinutes ?? 10] })
+                  toast('اعلان استریک تستی ارسال شد.', 'success')
+                }}>تست اعلان استریک</Button>
+              </div>
               </>
             )}
             <SettingRow icon={<Languages size={17} />} title="نمایش خودکار ترجمه" desc="ترجمه فارسی کنار جمله‌ها از ابتدا باز باشد">

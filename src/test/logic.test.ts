@@ -12,6 +12,7 @@ import {
 } from '@/data/gamification'
 import { EMPTY_DAILY, defaultProgress, normalizeProgress, weekKey } from '@/store/useApp'
 import { todayKey } from '@/utils/format'
+import { STREAK_SAVE_HOUR, reminderBody, streakBody } from '@/utils/notifications'
 import type { Progress } from '@/types'
 
 function ctx(patch: Partial<AssistantContext> = {}): AssistantContext {
@@ -179,5 +180,22 @@ describe('gamification rules', () => {
     expect(p.streakFreezes).toBe(0)
     expect(p.accuracy).toEqual({ correct: 0, total: 0 })
     expect(weekKey(new Date('2026-01-08T12:00:00'))).toBe('2026-W02')
+  })
+})
+
+describe('reminder messages', () => {
+  it('builds a relevant daily reminder', () => {
+    const body = reminderBody({ name: 'سارا', dailyXp: 10, targetXp: 40, dueWords: 5, streak: 3, goalLabel: 'سفر' })
+    expect(body).toContain('سارا')
+    expect(body).toContain('10 از 40')
+    expect(body).toContain('5 کلمه')
+    expect(body).toContain('سفر')
+  })
+  it('warns four hours before the streak breaks with the missing XP', () => {
+    expect(STREAK_SAVE_HOUR).toBe(20)
+    const body = streakBody({ name: 'سارا', streak: 7, dailyXp: 25, targetXp: 40 })
+    expect(body).toContain('۴ ساعت')
+    expect(body).toContain('7')
+    expect(body).toContain('15 امتیاز')
   })
 })

@@ -26,12 +26,13 @@ describe('Lino AI client', () => {
     expect(sys).toContain('به فارسی پاسخ بده')
   })
 
-  it('keeps only recent turns and puts the system message first', () => {
+  it('keeps the system message inside the proxy 12-message window', () => {
     const history = Array.from({ length: 12 }, (_, i) => ({ role: (i % 2 ? 'user' : 'assistant') as 'user' | 'assistant', content: `msg${i}` }))
     const out = buildAiMessages(history, learner)
-    expect(out).toHaveLength(13)
+    expect(out).toHaveLength(11)
     expect(out[0].role).toBe('system')
-    expect(out[1].content).toBe('msg0')
+    expect(out[0].content).toContain('EARLIER_CHAT')
+    expect(out[1].content).toBe('msg2')
     expect(out.at(-1)?.content).toBe('msg11')
   })
 
@@ -46,11 +47,13 @@ describe('Lino AI client', () => {
     expect(history[1].role).toBe('assistant')
   })
 
-  it('keeps a longer conversation so Lino can follow the thread', () => {
+  it('keeps a longer conversation inside the window by summarising older turns', () => {
     const history = Array.from({ length: 30 }, (_, i) => ({ role: (i % 2 ? 'user' : 'assistant') as 'user' | 'assistant', content: `msg${i}` }))
     const out = buildAiMessages(history, learner)
-    expect(out).toHaveLength(21)
-    expect(out[1].content).toBe('msg10')
+    expect(out).toHaveLength(11)
+    expect(out[0].role).toBe('system')
+    expect(out[0].content).toContain('msg14')
+    expect(out[1].content).toBe('msg20')
     expect(out.at(-1)?.content).toBe('msg29')
   })
 

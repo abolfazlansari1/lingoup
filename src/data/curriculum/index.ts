@@ -1,5 +1,6 @@
-import type { CefrLevel, Lesson, Unit } from '@/types'
+import type { CefrLevel, Lesson, Unit, UnitSeed } from '@/types'
 import { preA1 } from './preA1'
+import { extraUnits } from './extra'
 import { a1 } from './a1'
 import { a2 } from './a2'
 import { b1 } from './b1'
@@ -9,7 +10,15 @@ import { c2 } from './c2'
 
 export const levelOrder: CefrLevel[] = ['pre-a1', 'a1', 'a2', 'b1', 'b2', 'c1', 'c2']
 
-const seeds: Record<CefrLevel, typeof preA1> = { 'pre-a1': preA1, a1, a2, b1, b2, c1, c2 }
+const seeds: Record<CefrLevel, UnitSeed[]> = {
+  'pre-a1': [...preA1, ...extraUnits['pre-a1']],
+  a1: [...a1, ...extraUnits.a1],
+  a2: [...a2, ...extraUnits.a2],
+  b1: [...b1, ...extraUnits.b1],
+  b2: [...b2, ...extraUnits.b2],
+  c1: [...c1, ...extraUnits.c1],
+  c2: [...c2, ...extraUnits.c2],
+}
 
 export const units: Unit[] = levelOrder.flatMap((level) =>
   seeds[level].map((u, ui) => {

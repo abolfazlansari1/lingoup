@@ -31,6 +31,8 @@ function solve(ex: Exercise) {
     case 'tf': clickText(ex.isTrue ? 'درست' : 'نادرست'); break
     case 'build': for (const t of ex.answer) clickText(t, true); break
     case 'match': for (const [en, fa] of ex.pairs) { clickText(en); clickText(fa) } break
+    case 'speak': fireEvent.change(screen.getByPlaceholderText('Type the sentence'), { target: { value: ex.en } }); break
+    case 'type': fireEvent.change(screen.getByPlaceholderText('Type your answer'), { target: { value: ex.answer } }); break
   }
 }
 

@@ -72,17 +72,23 @@ export function generateExercises(lesson: Lesson): Exercise[] {
   const truth = Math.random() < 0.5
   out.push({ id: `${lesson.id}-tf`, type: 'tf', en: s1[0], fa: truth ? s1[1] : wrongFa, isTrue: truth, explain: `«${s1[0]}» یعنی «${s1[1]}».` })
 
+  // Active production: learners must say and type, not just recognise.
+  out.push({ id: `${lesson.id}-speak`, type: 'speak', en: s1[0], fa: s1[1], explain: `بلند و واضح بگو: «${s1[0]}». اگر میکروفون در دسترس نباشد، همان جمله را تایپ کن.` })
+  out.push({ id: `${lesson.id}-type`, type: 'type', fa: s3[1], answer: s3[0], explain: `جمله درست: ${s3[0]}` })
+
   return out
 }
 
-export type Answer = number | boolean | number[] | { done: boolean; errors: number } | null
+export type Answer = number | boolean | number[] | string | { done: boolean; errors: number } | { transcript: string; pct: number } | null
 
 export function evaluate(ex: Exercise, a: Answer): boolean {
   switch (ex.type) {
     case 'mc': case 'fill': return a === ex.answer
     case 'tf': return a === ex.isTrue
     case 'build': return Array.isArray(a) && a.map((i) => norm(ex.words[i])).join(' ') === ex.answer.map(norm).join(' ')
-    case 'match': return typeof a === 'object' && a !== null && !Array.isArray(a) && a.done && a.errors === 0
+    case 'match': return typeof a === 'object' && a !== null && !Array.isArray(a) && 'done' in a && a.done && a.errors === 0
+    case 'speak': return typeof a === 'object' && a !== null && 'pct' in a && a.pct >= 70
+    case 'type': return typeof a === 'string' && norm(a) === norm(ex.answer)
   }
 }
 
@@ -93,5 +99,7 @@ export function correctText(ex: Exercise): string {
     case 'tf': return ex.isTrue ? 'درست' : 'نادرست'
     case 'build': return ex.answer.join(' ')
     case 'match': return ''
+    case 'speak': return ex.en
+    case 'type': return ex.answer
   }
 }

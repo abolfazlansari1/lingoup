@@ -30,12 +30,21 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Everything the app needs (code, fonts, icons and the neural audio pack) is precached for offline use.
-        globPatterns: ['**/*.{js,css,html,woff2,png,svg,json,mp3}'],
-        // The neural audio pack is ~30 MB across ~2000 small clips; it is downloaded once in the background.
+        // Only the shell is precached so the app starts fast. Audio is cached on first play
+        // (CacheFirst) — still available offline afterwards, without a 60 MB upfront download.
+        globPatterns: ['**/*.{js,css,html,woff2,png,svg,json}'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
+        runtimeCaching: [{
+          urlPattern: /\/audio\/.*\.mp3$/,
+          handler: 'CacheFirst',
+          options: {
+            cacheName: 'lingoup-audio',
+            expiration: { maxEntries: 4000, maxAgeSeconds: 60 * 60 * 24 * 365 },
+            cacheableResponse: { statuses: [0, 200] },
+          },
+        }],
       },
     }),
   ],

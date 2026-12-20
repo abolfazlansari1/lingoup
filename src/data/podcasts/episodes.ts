@@ -1,4 +1,5 @@
 import type { PodcastEpisode } from '@/types'
+import { moreEpisodes } from './moreEpisodes'
 
 /**
  * Original LingoUp Podcast episodes, graded by CEFR level.
@@ -254,4 +255,5 @@ export const podcastEpisodes: PodcastEpisode[] = [
     ],
     xp: 28,
   },
+  ...moreEpisodes,
 ]

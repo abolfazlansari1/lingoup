@@ -53,6 +53,8 @@ export interface AiLearner {
   lessonTitle?: string
   /** Topics the learner has actually brought up earlier in this chat. */
   recentTopics?: string[]
+  /** Real titles Lino may recommend, so suggestions always exist in the app. */
+  library?: { podcasts?: string[]; books?: string[] }
 }
 
 /** A model reply split into Persian prose and an optional isolated English practice/correction line. */
@@ -123,7 +125,7 @@ export function conversationTopics(ctx: AiLearner): string[] {
   return topics.slice(0, 6)
 }
 
-export function buildSystemPrompt(ctx: AiLearner): string {
+export function buildSystemPrompt(ctx: AiLearner, earlier?: AiChatMessage[]): string {
   const done = ctx.dailyXp >= ctx.targetXp
   const profile = [
     ctx.goalLabel && `GOAL=${ctx.goalLabel}`,
@@ -153,6 +155,8 @@ export function buildSystemPrompt(ctx: AiLearner): string {
     profile,
     progress,
     ctx.lessonTitle && `CURRENT_LESSON=${ctx.lessonTitle}`,
+    ctx.library?.podcasts?.length && `AVAILABLE_PODCASTS=${ctx.library.podcasts.join(' | ')}`,
+    ctx.library?.books?.length && `AVAILABLE_BOOKS=${ctx.library.books.join(' | ')}`,
     topics.length && `SUGGESTED_TOPICS=${topics.join(' | ')}`,
     memory,
     '',
@@ -167,21 +171,35 @@ export function buildSystemPrompt(ctx: AiLearner): string {
     '6) زمانی که مکالمه آزاد است، گاهی یک سؤال کوتاه و مرتبط بپرس تا گفتگو جریان بگیرد؛ ولی لزومی ندارد همیشه سؤال بپرسی و هرگز جواب را با «چطور میتوانم کمک کنم؟» تمام نکن.',
     '7) از علاقه\u200cها و هدف کاربر (مخصوصاً موارد CONVERSATION_TOPICS و SUGGESTED_TOPICS) برای انتخاب مثال و موضوع استفاده کن تا احساس کند برنامه مخصوص اوست. ولی آمار را فهرستوار تکرار نکن.',
     '8) فقط قابلیت\u200cهایی را پیشنهاد کن که در برنامه هست: درس، واژگان، گرامر، شنیداری، گفتار، مکالمه، خواندن، پادکست، کتاب، امتحان و تلفظ. امتحان، مکالمه و تلفظ توسط دکمه\u200cهای برنامه اجرا میشوند؛ بگو «روی دکمهٔ مربوطه بزن».',
+    '9) اگر پادکست یا کتاب پیشنهاد میکنی، نام آنرا دقیقاً از AVAILABLE_PODCASTS یا AVAILABLE_BOOKS بگیر؛ هرگز عنوان ساختگی نساز.',
     '',
     'قواعد شکل:',
     '1) ۲ تا ۴ جمله در یک یا دو پاراگراف پیوسته؛ بدون فهرست، بولت، شماره\u200cگذاری، هدینگ و ایموجی.',
     '2) مطلقاً مارکداون (*، #، -، 1.) به کار نبر. نام کاربر را گهگاه و طبیعی به کار ببر، محترمانه و هرگز سرزنش\u200cآمیز نباش.',
     '3) فارسی را با املای درست و فاصله\u200cگذاری طبیعی بنویس؛ از نیم\u200cفاصله و ZWNJ در ترکیب\u200cها مانند «یاد\u200cگیری» و «هم\u200cصحبت» استفاده کن.',
+    '4) اگر کاربر به انگلیسی نوشت، منظورش را بفهم و به فارسی جواب بده؛ فقط در خط EN شکل درست انگلیسی را بگذار.',
+    '5) هرگز سلام یا عبارت آغازین پیام قبل را تکرار نکن و هر بار همان جواب کلیشهای را نده.',
+    earlierContext(earlier),
   ].filter(Boolean).join('\n')
+}
+
+/** Older turns are kept in the system prompt so the proxy's 12-message window never drops them. */
+function earlierContext(earlier?: AiChatMessage[]): string {
+  if (!earlier?.length) return ''
+  const lines = earlier.slice(-6).map((m) => `${m.role === 'user' ? 'USER' : 'LINO'}: ${m.content.slice(0, 160)}`)
+  return `EARLIER_CHAT (زمینه گفتگو، تکرار نکن):\n${lines.join('\n')}`
 }
 
 export function buildAiMessages(
   history: AiChatMessage[],
   ctx: AiLearner,
 ): { role: 'system' | 'user' | 'assistant'; content: string }[] {
-  // Enough context to follow a real conversation without blowing up latency or cost.
-  const recent = history.slice(-20).filter((m) => m.content?.trim())
-  return [{ role: 'system', content: buildSystemPrompt(ctx) }, ...recent]
+  // Keep 10 live turns plus a compact summary of older ones: the proxy forwards
+  // at most 12 messages, so the system prompt must always survive the window.
+  const all = history.filter((m) => m.content?.trim()).slice(-20)
+  const recent = all.slice(-10)
+  const earlier = all.slice(0, -10)
+  return [{ role: 'system', content: buildSystemPrompt(ctx, earlier) }, ...recent]
 }
 
 export async function askLino(

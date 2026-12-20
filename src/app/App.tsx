@@ -16,7 +16,7 @@ import type { Lesson } from '@/types'
 import { useMedia } from '@/utils/useMedia'
 import { dailyXpTarget, goals } from '@/data/options'
 import { todayKey } from '@/utils/format'
-import { maybeRemind, scheduleReminder } from '@/utils/notifications'
+import { maybeRemind, maybeStreakRemind, scheduleReminder } from '@/utils/notifications'
 import { stopAmbient, resumeAmbientIfEnabled } from '@/utils/ambient'
 import { App as CapacitorApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
@@ -52,6 +52,8 @@ export default function App() {
   const assistantOpen = useUi((s) => s.assistantOpen)
   const [lesson, setLesson] = useState<Lesson | null>(null)
   const { current } = useLessonStates()
+  const streak = useApp((s) => s.progress.streak)
+  const todayXp = useApp((s) => s.progress.dailyXp[todayKey()] ?? 0)
   const desktop = useMedia('(min-width: 1024px) and (pointer: fine)')
   const prefersDark = useMedia('(prefers-color-scheme: dark)')
 
@@ -76,21 +78,23 @@ export default function App() {
 
   useEffect(() => { void hydrate(); void useVocab.getState().load() }, [hydrate])
 
-  // Daily reminder: local notification, at most once a day, only while the goal is open.
+  // Daily reminder + a streak-save nudge four hours before midnight.
   useEffect(() => {
     if (!profile || !settings.notifications) return
     const st = useApp.getState()
-    const goalDone = () => (useApp.getState().progress.dailyXp[todayKey()] ?? 0) >= (dailyXpTarget[profile.dailyMinutes] ?? 40)
+    const target = dailyXpTarget[profile.dailyMinutes] ?? 40
+    const goalDone = () => (useApp.getState().progress.dailyXp[todayKey()] ?? 0) >= target
     const info = {
-      name: profile.name, streak: st.progress.streak, dailyXp: st.progress.dailyXp[todayKey()] ?? 0,
-      targetXp: dailyXpTarget[profile.dailyMinutes] ?? 40,
+      name: profile.name, streak, dailyXp: todayXp, targetXp: target,
       dueWords: Object.values(useVocab.getState().cards).filter((c) => c.due <= Date.now()).length,
       goalLabel: goals.find((g) => g.id === profile.goal)?.label,
     }
-    maybeRemind(settings.reminderHour, goalDone, info, (text) => st.toast(text, 'info'))
-    return scheduleReminder(settings.reminderHour, info)
+    const toast = (text: string) => st.toast(text, 'info')
+    maybeRemind(settings.reminderHour, goalDone, info, toast)
+    maybeStreakRemind(streak, goalDone, info, toast)
+    return scheduleReminder(settings.reminderHour, info, { goalDone, studiedToday: goalDone, streak, onInApp: toast })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.name, settings.notifications, settings.reminderHour])
+  }, [profile?.name, settings.notifications, settings.reminderHour, streak, todayXp])
 
   // Background pad resumes on the first interaction after a reload (autoplay is blocked otherwise).
   useEffect(() => {

@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Check, Snail, Volume2, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Check, Keyboard, Mic, Snail, Volume2, X } from 'lucide-react'
 import { cn } from '@/utils/format'
-import { audioAvailable, speak } from '@/utils/speech'
+import { audioAvailable, compareSpeech, recognitionSupported, speak, startRecognition } from '@/utils/speech'
 import type { Exercise } from '@/types'
 import type { Answer } from './generate'
 
@@ -192,6 +192,83 @@ export function MatchPairs({ ex, answer, setAnswer, locked }: Props<Extract<Exer
         </div>
       </div>
       {errors > 0 && <p className="text-sm font-bold text-coral">اشتباه‌ها: {errors}</p>}
+    </div>
+  )
+}
+
+/** Say the sentence out loud (or type it when no microphone is available). */
+export function SpeakPractice({ ex, answer, setAnswer, locked }: Props<Extract<Exercise, { type: 'speak' }>>) {
+  const [listening, setListening] = useState(false)
+  const [typed, setTyped] = useState('')
+  const [heard, setHeard] = useState('')
+  const [note, setNote] = useState('')
+  const stopRef = useRef<(() => void) | null>(null)
+  const scored = (text: string) => {
+    if (!text.trim()) return
+    setHeard(text)
+    setAnswer({ transcript: text, pct: compareSpeech(ex.en, text).pct })
+  }
+  const listen = () => {
+    if (locked) return
+    setNote(''); setListening(true)
+    const stop = startRecognition(
+      (text) => { scored(text); setListening(false) },
+      (code) => {
+        setListening(false)
+        setNote(code === 'not-allowed' ? 'میکروفون اجازه ندارد؛ همان جمله را تایپ کن.' : 'تشخیص صدا کار نکرد؛ جمله را تایپ کن.')
+      },
+      () => setListening(false),
+    )
+    if (stop) stopRef.current = stop
+    else { setListening(false); setNote('این دستگاه تشخیص صدا ندارد؛ جمله را تایپ کن.') }
+  }
+  useEffect(() => () => stopRef.current?.(), [])
+  const pct = answer && typeof answer === 'object' && 'pct' in answer ? answer.pct : null
+  const words = heard ? compareSpeech(ex.en, heard).words : null
+  return (
+    <div className="space-y-5">
+      <Heading kicker="گفتار" title="این جمله را بلند بگو" />
+      <p className="rounded-2xl border border-line/70 bg-surface p-4 font-bold leading-8">{ex.fa}</p>
+      <div className="rounded-[1.6rem] border-2 border-brand/30 bg-brand-soft/40 p-4">
+        <div dir="ltr" className="ltr text-center text-xl font-black leading-9">
+          {words ? words.map((w, i) => <span key={i} className={cn('mx-0.5', w.ok ? 'text-win-dark dark:text-[#8CF0BC]' : 'text-coral-dark dark:text-[#FF9BAE]')}>{w.w}</span>) : ex.en}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
+          <AudioButtons text={ex.en} />
+          <button aria-label="شروع ضبط صدا" disabled={locked || listening || !recognitionSupported()} onClick={listen}
+            className={cn('press grid size-16 place-items-center rounded-[1.4rem] text-white shadow-[0_5px_0_#B82545] active:shadow-none disabled:opacity-40',
+              listening ? 'animate-pulse bg-coral' : 'bg-gradient-to-b from-[#FF7A93] to-[#E83257]')}>
+            <Mic size={26} />
+          </button>
+        </div>
+        {pct !== null && <p className="mt-3 text-center text-sm font-extrabold">تشابه: <span className="num">{pct}٪</span> {pct >= 70 ? '· عالی!' : '· یک بار دیگر امتحان کن'}</p>}
+        {note && <p className="mt-2 text-center text-xs font-bold text-coral">{note}</p>}
+      </div>
+      <div className="space-y-2">
+        <p className="flex items-center gap-1.5 text-xs font-bold text-muted"><Keyboard size={14} /> یا خودت تایپ کن:</p>
+        <input dir="ltr" value={typed} disabled={locked} onChange={(e) => { setTyped(e.target.value); scored(e.target.value) }}
+          placeholder="Type the sentence" autoComplete="off" autoCapitalize="off" spellCheck={false}
+          className="ltr w-full rounded-2xl border-2 border-line bg-surface px-4 py-3 text-lg font-bold outline-none transition focus:border-brand" />
+      </div>
+    </div>
+  )
+}
+
+/** Produce the English sentence from its Persian meaning by typing it. */
+export function TypePractice({ ex, answer, setAnswer, locked }: Props<Extract<Exercise, { type: 'type' }>>) {
+  const value = typeof answer === 'string' ? answer : ''
+  return (
+    <div className="space-y-5">
+      <Heading kicker="نوشتن" title="جمله انگلیسی را بنویس" />
+      <p className="rounded-2xl border border-line/70 bg-surface p-4 font-bold leading-8">{ex.fa}</p>
+      <AudioButtons text={ex.answer} />
+      <div className="relative">
+        <input dir="ltr" value={value} disabled={locked} onChange={(e) => setAnswer(e.target.value)}
+          placeholder="Type your answer" autoComplete="off" autoCapitalize="off" spellCheck={false}
+          className="ltr w-full rounded-2xl border-2 border-line bg-surface px-4 py-4 pe-12 text-lg font-bold outline-none transition focus:border-brand" />
+        <span className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-xs font-bold text-muted">↵</span>
+      </div>
+      <p className="text-xs font-bold text-muted">بزرگی و کوچکی حروف و علامت آخر جمله مهم نیست.</p>
     </div>
   )
 }

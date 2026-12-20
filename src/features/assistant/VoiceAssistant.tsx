@@ -14,7 +14,9 @@ import { cancelSpeech, recognitionSupported, speak, speakFa, startRecognition } 
 import type { AssistantAction, AssistantReply, AssistantState } from '@/types'
 import { initialAssistantState, openingReply, respond, type AssistantContext } from './engine'
 import { AI_MODELS, askLino, buildChatHistory, parseAiReply, type AiLearner } from '@/utils/ai'
-import { allLessons } from '@/data/curriculum'
+import { allLessons, levelOrder } from '@/data/curriculum'
+import { podcastEpisodes } from '@/data/podcasts/episodes'
+import { books } from '@/data/books/library'
 import { goals, interests, levelLabel } from '@/data/options'
 
 interface Msg {
@@ -110,6 +112,8 @@ export function VoiceAssistant() {
       .slice(0, 3)
       .map(([id]) => id)
     const ctx = buildCtx(state)
+    const levelIdx = Math.max(0, levelOrder.indexOf(profile?.level ?? 'pre-a1'))
+    const nearby = levelOrder.slice(Math.max(0, levelIdx - 1), levelIdx + 1)
     return {
       ...ctx,
       levelLabel: levelLabel(ctx.level),
@@ -127,6 +131,10 @@ export function VoiceAssistant() {
       podcastsDone: Object.values(progress.podcasts).filter((p) => p.completed).length,
       booksRead: Object.values(progress.books).filter((b) => (b.percent ?? 0) >= 100).length,
       recentTopics: topicsFromChat(chat),
+      library: {
+        podcasts: podcastEpisodes.filter((e) => nearby.includes(e.level)).map((e) => e.titleFa),
+        books: books.filter((b) => nearby.includes(b.level)).map((b) => b.titleFa),
+      },
     }
   }
 

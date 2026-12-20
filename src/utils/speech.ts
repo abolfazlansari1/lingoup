@@ -1,6 +1,7 @@
 import { Howl } from 'howler'
 import { audioKey, type VoiceId } from './hash'
 import { splitSentences } from './text'
+import { neuralSpeech } from './onlineTts'
 
 // Audio strategy (works fully offline):
 //  1. neural studio clips bundled with the app (public/audio) — natural and consistent,
@@ -75,11 +76,23 @@ export function availableVoices() {
 
 let token = 0
 let current: Howl | null = null
+let onlineHowl: Howl | null = null
 const howls = new Map<string, Howl>()
+
+function playOnline(uri: string, t: number, done: () => void) {
+  onlineHowl?.stop()
+  const h = new Howl({ src: [uri], format: ['mp3'], html5: false })
+  onlineHowl = h
+  h.once('end', () => { if (t === token) done() })
+  h.once('loaderror', () => { if (t === token) done() })
+  h.once('playerror', () => { if (t === token) done() })
+  h.play()
+}
 
 export function cancelSpeech() {
   token++
   current?.stop(); current = null
+  onlineHowl?.stop(); onlineHowl = null
   if (speechSupported()) window.speechSynthesis.cancel()
 }
 export const stopSpeaking = cancelSpeech
@@ -108,7 +121,8 @@ function webSpeakLang(text: string, lang: 'en' | 'fa', slow: boolean, voice: Voi
   const synth = window.speechSynthesis
   // If no Persian voice is installed, still ask for fa-IR: most browsers fall back to a
   // generic voice, which is far better than staying silent.
-  const v = pickVoice(lang, voice) ?? synth.getVoices()[0] ?? null
+  // Never read Persian with an English voice — that is what produced the bad accent.
+  const v = pickVoice(lang, voice) ?? (lang === 'fa' ? null : synth.getVoices()[0] ?? null)
   if (!v && lang === 'fa') { onEnd?.(); return }
   const chunks = splitChunks(text)
   const base = (slow ? 0.74 : lang === 'fa' ? 0.98 : 1) * speechRate()
@@ -185,7 +199,7 @@ function planFa(text: string): FaSegment[] {
   const sents = splitSentences(text)
   if (sents.length === 0) return []
   if (manifest?.has(audioKey(text, false, 'fa'))) return [{ text, kind: 'clip' }]
-  const hasFa = speechSupported() && (!!pickVoice('fa', 'fa') || window.speechSynthesis.getVoices().length > 0)
+  const hasFa = speechSupported() && !!pickVoice('fa', 'fa')
   const out: FaSegment[] = []
   let i = 0
   while (i < sents.length) {
@@ -223,7 +237,20 @@ export function speakFa(text: string, onEnd?: () => void): boolean {
       } else if (seg.kind === 'clipEn') {
         playBundled(audioKey(seg.text, false, 'a'), t, () => window.setTimeout(next, pause), () => { if (t === token) webSpeakLang(seg.text, 'en', false, 'a', t, next) })
       } else if (seg.kind === 'webFa') {
-        webSpeakLang(seg.text, 'fa', false, 'fa', t, () => window.setTimeout(next, pause))
+        const text = seg.text
+        const deviceFa = () => {
+          if (pickVoice('fa', 'fa')) webSpeakLang(text, 'fa', false, 'fa', t, () => window.setTimeout(next, pause))
+          else next()
+        }
+        // Online neural Persian first: device voices often read Persian with a heavy accent,
+        // or are missing entirely on Android WebView. Falls back silently when offline.
+        if (!isOffline() && prefs().naturalVoice !== false) {
+          void neuralSpeech(text, 'fa').then((uri) => {
+            if (t !== token) return
+            if (uri) playOnline(uri, t, () => window.setTimeout(next, pause))
+            else deviceFa()
+          })
+        } else deviceFa()
       } else if (seg.kind === 'webEn') {
         if (pickVoice('en', 'a')) webSpeakLang(seg.text, 'en', false, 'a', t, () => window.setTimeout(next, pause))
         else next()

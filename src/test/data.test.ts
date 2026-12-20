@@ -21,18 +21,30 @@ import { assistantEnglishCorpus, assistantSpokenCorpus, convSteps, pronounceList
 import { splitSentences } from '@/utils/text'
 
 describe('exercise generator', () => {
-  it('builds 10-13 varied, valid exercises for every lesson (30 random runs each)', () => {
+  it('builds 12-16 varied, valid exercises for every lesson (30 random runs each)', () => {
     for (const l of allLessons) for (let r = 0; r < 30; r++) {
       const exs = generateExercises(l)
-      expect(exs.length).toBeGreaterThanOrEqual(10)
-      expect(exs.length).toBeLessThanOrEqual(13)
-      expect(new Set(exs.map((e) => e.type)).size).toBeGreaterThanOrEqual(5)
+      expect(exs.length).toBeGreaterThanOrEqual(12)
+      expect(exs.length).toBeLessThanOrEqual(16)
+      expect(new Set(exs.map((e) => e.type)).size).toBeGreaterThanOrEqual(7)
+      expect(exs.some((e) => e.type === 'speak')).toBe(true)
+      expect(exs.some((e) => e.type === 'type')).toBe(true)
       for (const e of exs) if (e.type === 'mc' || e.type === 'fill') {
         expect(new Set(e.options).size).toBe(e.options.length)
         expect(evaluate(e, e.answer)).toBe(true)
         expect(evaluate(e, (e.answer + 1) % e.options.length)).toBe(false)
       }
     }
+  })
+  it('grades spoken and typed answers', () => {
+    const lesson = allLessons[0]
+    const exs = generateExercises(lesson)
+    const speak = exs.find((e) => e.type === 'speak')!
+    const type = exs.find((e) => e.type === 'type')!
+    expect(evaluate(speak, { transcript: 'hello I am Sara', pct: 85 })).toBe(true)
+    expect(evaluate(speak, { transcript: 'hello', pct: 40 })).toBe(false)
+    expect(evaluate(type, type.type === 'type' ? type.answer.toLowerCase().replace(/[.,?!]/g, '') : '')).toBe(true)
+    expect(evaluate(type, 'completely wrong')).toBe(false)
   })
 })
 
@@ -75,6 +87,11 @@ describe('content integrity', () => {
       expect(podcastEpisodes.some((e) => e.level === lv), `podcast ${lv}`).toBe(true)
       expect(books.some((b) => b.level === lv), `book ${lv}`).toBe(true)
       expect(vocabWords.some((w) => w.level === lv), `vocab ${lv}`).toBe(true)
+    }
+    for (const lv of levelOrder) {
+      expect(podcastEpisodes.filter((e) => e.level === lv).length, `podcasts ${lv}`).toBeGreaterThanOrEqual(3)
+      expect(books.filter((b) => b.level === lv).length, `books ${lv}`).toBeGreaterThanOrEqual(3)
+      expect(unitsByLevel(lv).flatMap((u) => u.lessons).length, `lessons ${lv}`).toBeGreaterThanOrEqual(7)
     }
     expect(new Set(grammarTopics.map((t) => t.id)).size).toBe(grammarTopics.length)
     expect(new Set(podcastEpisodes.map((e) => e.id)).size).toBe(podcastEpisodes.length)
